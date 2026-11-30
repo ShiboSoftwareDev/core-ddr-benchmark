@@ -56,6 +56,7 @@ export function IcePiSbc() {
           connectsTo={`net.${pour.selectorName}`}
           outline={pour.outline}
           clearance={pour.clearance}
+          minWidth={pour.minWidth}
           boardEdgeMargin={rules.min_copper_edge_clearance}
         />
       ))}

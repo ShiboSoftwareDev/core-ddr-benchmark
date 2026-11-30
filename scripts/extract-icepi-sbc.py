@@ -166,6 +166,7 @@ def extract_pours(board, board_outline, center, selector_names):
                         "layer": LAYER_NAMES[layer],
                         "outline": ring_points(boundary.COutline(i), center),
                         "clearance": pcb.ToMM(zone.GetLocalClearance()),
+                        "minWidth": pcb.ToMM(zone.GetMinThickness()),
                     }
                 )
     return pours
