@@ -51,6 +51,7 @@ type IcePiLayout = {
     layer: BoardSide | "inner1" | "inner2"
     outline: BoardPoint[]
     clearance: number
+    minWidth: number
   }[]
   silkscreens: (BoardPoint & PadSize & { layer: BoardSide; svg: string })[]
   rules: {
