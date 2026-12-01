@@ -1,3 +1,4 @@
+import {length} from "../bus-solver/lib/geometry"
 import {AutoroutingPipelineSolver9_PreloadedTraceGraph as Pipeline} from "@tscircuit/capacity-autorouter"
 import {FanoutSolver} from "../fanout/lib/fanout-solver"
 import {buildOutputSimpleRouteJson} from "../fanout/lib/build-output"
@@ -26,8 +27,6 @@ export function routePlaneAndTimingBuses(input, options) {
  const ddr={...memory,traces:fixed,buses:memory.buses.map(b=>({...b,referenceConnectionNames:b.lengthMatchToConnectionNames,skewReference:"range"}))}
  const s=new FanoutSolver(rails,{...options,buses:planeBuses})
  const copper=new RoutedBusCopper(ddr,fixed)
- const mutable=new Set(getRoutedLengthWindows(ddr,timing).map(w=>w.trace.pcb_trace_id))
- const branches=timing.filter(t=>!mutable.has(t.pcb_trace_id))
  const hardOptions={...s.config,srj:s.routingSrj,allowSameNetPlaneMerges:true}
  const domains=[]
 for (const bus of s.preparedBuses){
@@ -35,7 +34,6 @@ for (const bus of s.preparedBuses){
  const accept=p=>{
    const key=JSON.stringify([p.trace.route,p.planeEndpointTrace?.route])
    if(records.has(key))return false
-   if(branches.some(t=>copper.hasConflict(t,[p.trace,...(p.planeEndpointTrace?[p.planeEndpointTrace]:[])])))return false
    const affected=timing.filter(t=>copper.hasConflict(t,[p.trace,...(p.planeEndpointTrace?[p.planeEndpointTrace]:[])]))
    records.set(key,{p,affected:affected.map(t=>t.connection_name)})
    return false
@@ -70,6 +68,28 @@ if(!validation.valid)throw Error("Rejected supply copper")
  matcher.solve()
  if(!matcher.solved)throw Error(matcher.error??"Bus lengths with supply fanouts remain unresolved")
  const routed=matcher.getOutput().traces
+ const constrained = new Map(getRoutedLengthWindows(problem.input,routed).map(w=>[w.trace.pcb_trace_id,w]))
+ for(const [index,trace] of routed.entries()){
+   if(constrained.has(trace.pcb_trace_id))continue
+   const other=[...locked,...routed.filter(t=>t!==trace)]
+   if(!copper.hasConflict(trace,other))continue
+   const connection=memory.connections.find(c=>c.name===trace.connection_name)
+   const ends=[trace.route[0],trace.route.at(-1)].map(end=>{
+     const p=connection.pointsToConnect.find(p=>Math.hypot(p.x-end.x,p.y-end.y)<1e-6 && (p.layer===end.layer||p.layers?.includes(end.layer)))
+     if(!p)throw Error("Missing pad on an untimed branch of "+connection.name)
+     return {...p,layer:end.layer}
+   })
+   const branchConnection={...connection,pointsToConnect:ends}
+   const branchWindow={connection:branchConnection,trace,from:ends[0],to:ends[1],initialMm:length(trace.route),minMm:0,maxMm:Infinity,targetMm:length(trace.route),allowedLayers:[...constrained.values()].find(w=>w.connection.name===connection.name).allowedLayers}
+   const branchCopper=new RoutedBusCopper({...ddr,buses:[],connections:[branchConnection],traces:other},other)
+   let replacement
+   for(const refine of [false,true]){
+     replacement=branchCopper.plan(branchWindow,{trace,obstacles:other,refine})
+     if(replacement)break
+   }
+   if(!replacement)throw Error("Could not reconnect all terminals of "+connection.name)
+   routed[index]=replacement
+ }
  const violations=routed.flatMap(t=>copper.conflicts(t,[...locked,...routed.filter(o=>o!==t)]).map(o=>[t.pcb_trace_id,o.pcb_trace_id]))
  if(violations.length)throw Error("Remaining fixed-copper contact "+JSON.stringify(violations.slice(0,3)))
  const fanoutTraces=[...planeTraces,...routed]
