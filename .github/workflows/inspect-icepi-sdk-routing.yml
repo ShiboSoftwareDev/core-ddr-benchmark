@@ -1,4 +1,4 @@
-name: Find the smallest existing fanout route pool that completes both BGA breakouts
+name: Reduce the fanout completion failure to a small physical pad field
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -10,9 +10,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sites: [memory, memory-and-storage]
+        seed: [17, 31, 34, 39, 45]
     env:
-      REGION: ${{ matrix.sites }}
+      SEED: ${{ matrix.seed }}
       ORDER: failed-first
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -29,16 +29,21 @@ jobs:
         with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: scoped-regions-${{ matrix.sites }}
+          name: scoped-regions-memory
           run-id: 46628161541
           github-token: ${{ github.token }}
           path: fresh
       - working-directory: fanout
         run: bun install --frozen-lockfile
-      - run: bun scripts/inspect-joint-fanout-candidates.ts
+      - name: Compare the existing fanout and the compatible selection on decreasing pad counts
+        run: |
+          mkdir -p calculated
+          for size in 6 10 14 19 25 32 40; do
+            timeout 55s bun scripts/reduce-fanout-case.ts "$size" || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fanout-cache-${{ matrix.sites }}
+          name: reduced-fanout-${{ matrix.seed }}
           path: calculated
           if-no-files-found: ignore
