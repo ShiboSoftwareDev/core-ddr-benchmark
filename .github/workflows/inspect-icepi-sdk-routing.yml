@@ -1,4 +1,4 @@
-name: Cold-route timed buses and both memory supply fields in one ordinary TSX phase
+name: Reroute the untimed clock termination around the actual RAM plane via
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,24 +6,18 @@ permissions:
   contents: read
   actions: read
 jobs:
-  build:
+  routing:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        method: [native, carrier]
+    env:
+      METHOD: ${{ matrix.method }}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/core
-          ref: 5a63088923952a66607b97bce64cbf93e88a5189
-          path: core
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
-          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: tscircuit/bus-lanes-solver
@@ -31,91 +25,25 @@ jobs:
           path: bus-solver
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - working-directory: fanout
-        run: |
-          bun install --frozen-lockfile
-          bun test tests/icepi-emmc-plane-site.test.ts
-          mkdir -p ../packages
-          npm pack --pack-destination ../packages --silent
+        with: {bun-version: 1.4.2}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ddr-with-ram-supply-matched-only
+          run-id: 46641278210
+          github-token: ${{ github.token }}
+          path: matched
+      - uses: actions/download-artifact@v4
+        with:
+          name: latest-tested-router
+          run-id: 46616321426
+          github-token: ${{ github.token }}
+          path: packages
+      - run: npm install --no-audit --no-fund --no-save ./packages/tscircuit-capacity-autorouter-*.tgz
       - working-directory: bus-solver
         run: bun install --frozen-lockfile
-      - name: Bundle the candidate solver from source for the Core integration run
-        run: |
-          bun build scripts/route-plane-and-timing-buses.ts --target=browser --external=@tscircuit/capacity-autorouter --outfile=core/lib/utils/autorouting/route-plane-and-timing-buses.js
-          python3 scripts/integrate-plane-and-timing-buses.py
-      - uses: actions/download-artifact@v4
-        with:
-          name: latest-tested-router
-          run-id: 46638957988
-          github-token: ${{ github.token }}
-          path: packages
-      - working-directory: core
-        name: Build Core with the plane fanout solver
-        run: |
-          node --input-type=module <<'JS'
-          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
-          const manifest = JSON.parse(readFileSync("package.json","utf8"))
-          manifest.overrides = { ...manifest.overrides, rollup: "4.44.1" }
-          manifest.devDependencies["@tscircuit/capacity-autorouter"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-capacity-autorouter-"))
-          manifest.devDependencies["@tscircuit/fanout-solver"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-fanout-solver-"))
-          writeFileSync("package.json", JSON.stringify(manifest))
-          JS
-          bun install
-          bun run build
-          npm pack --pack-destination ../packages --silent
-      - uses: actions/upload-artifact@v4
-        with:
-          name: core-joined-memory-phase
-          path: packages/*.tgz
-  route:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        order: [cpu-supply, all-supplies]
-    env:
-      MEMORY_SUPPLIES: ${{ matrix.order }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 185
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-      - uses: actions/download-artifact@v4
-        with:
-          name: latest-tested-router
-          run-id: 46638957988
-          github-token: ${{ github.token }}
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: core-joined-memory-phase
-          path: core-package
-      - name: Install the SDK with the integration build
-        run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=30s 170m bun scripts/inspect-icepi-sdk-routing.tsx
+      - run: timeout 19m bun scripts/route-clock-termination.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cold-whole-board-memory-and-io-${{ matrix.order }}
-          path: routing-results
+          name: timed-ddr-and-reconnected-clock-${{ matrix.method }}
+          path: measured
