@@ -1,4 +1,4 @@
-import { IcePiPowerFanout, planeDropPins, ddrPhaseIndex } from "./icepi-power-fanout"
+import { IcePiPowerFanout, planeDropPins, ddrPhaseIndex, firstSignalPhaseIndex } from "./icepi-power-fanout"
 import { IcePiDdrRouting } from "./icepi-ddr-routing"
 import { IcePiSbcPart } from "./icepi-sbc-part"
 import { icePiDdrSource, icePiSbcLayout } from "./icepi-sbc-source"
@@ -7,6 +7,23 @@ const ddrNetNames = new Set(
   icePiDdrSource.traces.map((trace) => trace.nativeNet),
 )
 const { parts, nets, pours, outline, rules, silkscreens } = icePiSbcLayout
+
+const packages = parts.filter(part=>/bga/i.test(part.footprint))
+const signalNets = nets.filter(n=>n.pins.length > 1 && !ddrNetNames.has(n.name) && !n.name.startsWith("+") && n.name !== "GND" && n.name !== "/H3/AGND")
+function getInterface(n) {
+  if (!n.pins.some(pin => packages.some(p => pin.startsWith("."+p.name+" ")))) return "Peripheral signals"
+  if (/^\/H3\/(?:SD_|(?:~\{)?eMMC_)/.test(n.name)) return "SD and eMMC"
+  for (const [group, regex] of [
+    ["Oscillators",/X24M|X32K/], ["Audio",/AUDIO/], ["Ethernet",/EPHY/], ["USB",/USB_/],
+    ["Wireless",/SDIO_|BT_|WL_|WIFI_/], ["HDMI",/GPDI/], ["GPIO",/GPIO/],
+  ]) if (regex.test(n.name)) return group
+  return "Control signals"
+}
+const order=process.env.ICEPI_IO_ORDER==="processor-first"
+ ? ["SD and eMMC","HDMI","GPIO","Wireless","Control signals","USB","Ethernet","Oscillators","Audio","Peripheral signals"]
+ : ["Peripheral signals","Oscillators","Audio","Ethernet","USB","Wireless","HDMI","GPIO","SD and eMMC","Control signals"]
+const phases=order.map(name=>({name,nets:signalNets.filter(n=>getInterface(n)===name)})).filter(p=>p.nets.length)
+const phaseByNet=new Map(phases.flatMap((p,i)=>p.nets.map(n=>[n.name,firstSignalPhaseIndex+i] as const)))
 
 /** The complete four-layer CM0 PCB, placed in board-world mm, +X right, +Y up.
  * DDR routes first. Core routes the remaining nets and fills the original power planes.
@@ -39,12 +56,15 @@ export function IcePiSbc() {
       ))}
       <IcePiDdrRouting source={icePiDdrSource} phaseIndex={ddrPhaseIndex} />
       <IcePiPowerFanout />
+      {phases.map((p,i)=><autoroutingphase key={p.name} name={p.name}
+        phaseIndex={firstSignalPhaseIndex+i} connections={p.nets.flatMap(n=>n.pins)} autorouter="auto_local" />)}
       {nets
         .filter((net) => !ddrNetNames.has(net.name))
         .map((net) => (
           <net
             key={net.name}
             name={net.selectorName}
+            routingPhaseIndex={phaseByNet.get(net.name)}
             connectsTo={net.pins.filter((pin) => !planeDropPins.has(pin))}
             nominalTraceWidth={net.width}
             isGroundNet={net.name === "GND" || net.name === "/H3/AGND"}

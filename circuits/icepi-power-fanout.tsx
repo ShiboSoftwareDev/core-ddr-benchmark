@@ -9,7 +9,7 @@ const planeNets = Object.fromEntries(
   ]),
 )
 const hasPlane = new Set(Object.values(planeNets).flat())
-const packages = parts.filter(part => /bga/i.test(part.footprint))
+const packages = parts.filter(part => /bga/i.test(part.footprint) && part.name !== "U2")
 const drops = packages.map(part => {
   const prefix = `.${part.name} > .`
   return {
@@ -44,3 +44,5 @@ export function IcePiPowerFanout() {
     {part.traces.map(trace => <trace key={trace.from} {...trace} routingPhaseIndex={part.index} />)}
   </Fragment>)}</>
 }
+
+export const firstSignalPhaseIndex = Math.max(ddrPhaseIndex,...phases.map(p=>p.index))+1
