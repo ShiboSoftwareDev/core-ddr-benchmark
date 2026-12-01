@@ -36,7 +36,15 @@ def position(p):
 
 via_sites = set()
 for trace in traces:
-    net = board.FindNet(net_names[trace["connection_name"]])
+    owner = net_names.get(trace["connection_name"])
+    ends = [position(trace["route"][i]) for i in (0, -1)]
+    lands = {p.GetNetname() for fp in board.GetFootprints() for p in fp.Pads() if p.GetNetname()
+             and any(abs(p.GetPosition().x-q.x) <= 2 and abs(p.GetPosition().y-q.y) <= 2 for q in ends)}
+    if owner is None:
+        assert len(lands) == 1, (trace["pcb_trace_id"], lands)
+        owner = next(iter(lands))
+    assert not lands or lands == {owner}, (trace["pcb_trace_id"], owner, lands)
+    net = board.FindNet(owner)
     assert net
     previous = None
     for p in trace["route"]:
@@ -176,3 +184,18 @@ for n,d in details.items():
     if d["shortcuts"]: print("PHYSICAL_SHORTCUT",n,json.dumps(d),flush=True)
 print("NATIVE_FAILED_BUSES",json.dumps([r for r in reports if not r["passed"]]),flush=True)
 assert len(ports)==50 and len(reports)==18
+
+by_id = {p.m_Uuid.AsString():p.GetNetname() for fp in board.GetFootprints() for p in fp.Pads()}
+by_id.update({p.m_Uuid.AsString():p.GetNetname() for p in board.GetTracks()})
+pad_counts = Counter(p.GetNetname() for fp in board.GetFootprints() for p in fp.Pads() if p.GetNetname())
+required = {n for n,c in pad_counts.items() if c >= 2}
+open_by_net = Counter()
+unmapped = []
+for item in drc.get("unconnected_items", []):
+    owners = {by_id.get(x.get("uuid")) for x in item.get("items", [])} - {None}
+    if len(owners) == 1:
+        open_by_net[next(iter(owners))] += 1
+    else:
+        unmapped.append(item)
+print("FULL_BOARD_CONNECTIVITY", json.dumps({"multiPadNets":len(required),"physicallyComplete":len(required-set(open_by_net)),"openPairs":sum(open_by_net.values()),"unmapped":len(unmapped),"rails":{n:c for n,c in open_by_net.items() if n in ("GND","+1V5")}}))
+(work/"unconnected-by-net.json").write_text(json.dumps({"opens":open_by_net,"unmapped":unmapped},indent=2))
