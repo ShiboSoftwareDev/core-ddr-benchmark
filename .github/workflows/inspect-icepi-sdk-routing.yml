@@ -1,4 +1,4 @@
-name: Compare the actual cold inputs on either side of the supply phases
+name: Measure RAM supply escape options against the physically verified controller and DDR copper
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,34 +6,45 @@ permissions:
   contents: read
   actions: read
 jobs:
-  inputs:
+  routing:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
-    strategy:
-      matrix:
-        order: [controller-supply, ddr-supply]
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/fanout-solver
+          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
+          path: fanout
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/bus-lanes-solver
+          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
+          path: bus-solver
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: fresh-full-board
-          run-id: 46605127554
-          github-token: ${{ github.token }}
-          path: original
-      - uses: actions/download-artifact@v4
-        with:
-          name: fresh-dedicated-${{ matrix.order }}
+          name: fresh-dedicated-ddr-supply
           run-id: 46622052070
           github-token: ${{ github.token }}
-          path: routing-results
+          path: fresh
       - uses: actions/download-artifact@v4
-        if: matrix.order == 'ddr-supply'
         with:
-          name: initial-supply-matcher-ddr-supply-combined
-          run-id: 46638049445
+          name: physical-power-matcher-controller-supply-combined
+          run-id: 46636567078
           github-token: ${{ github.token }}
-          path: initial
-      - if: matrix.order == 'ddr-supply'
-        run: cat initial/initial.json
-      - run: python scripts/compare-fresh-ddr-inputs.py
+          path: matched
+      - working-directory: fanout
+        run: bun install --frozen-lockfile
+      - working-directory: bus-solver
+        run: bun install --frozen-lockfile
+      - run: timeout 24m bun scripts/score-ddr-supply-candidates.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ram-supply-and-ddr-candidates
+          path: plane-options
