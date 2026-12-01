@@ -69,11 +69,7 @@ jobs:
           const sdk = resolvePackage("tscircuit", import.meta.url)
           const core = resolvePackage("@tscircuit/core", pathToFileURL(sdk.entrypoint).href)
           const coreUrl = pathToFileURL(core.entrypoint).href
-          const packages = {
-            sdk, core,
-            autorouter: resolvePackage("@tscircuit/capacity-autorouter", coreUrl),
-            bus: resolvePackage("@tscircuit/bus-lanes-solver", coreUrl),
-          }
+          const packages = { sdk, core, autorouter: resolvePackage("@tscircuit/capacity-autorouter", coreUrl) }
           console.log(packages)
           writeFileSync("routing-results/packages.json", JSON.stringify(packages, null, 2))
           JS
