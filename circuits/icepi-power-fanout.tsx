@@ -29,12 +29,13 @@ const drops = packages.map(part => {
   }
 }).filter(part => part.traces.length)
 export const planeDropPins = new Set(drops.flatMap(part => part.traces.map(trace => trace.from)))
-const planeFirst = process.env.ICEPI_PHASE_ORDER === "plane-first"
-export const ddrPhaseIndex = planeFirst ? drops.length : 0
+const storageFirst = process.env.ICEPI_PHASE_ORDER === "storage-first"
+export const ddrPhaseIndex = storageFirst ? 1 : 0
+export const storagePhaseIndex = storageFirst ? 0 : 1
 console.log("PLANE_GROUPS", drops.map(part => [part.name, part.traces.length]), "DDR_INDEX", ddrPhaseIndex)
 export function IcePiPowerFanout() {
   return <>{drops.map((part, index) => {
-    const phaseIndex = planeFirst ? index : index + 1
+    const phaseIndex = index + 2
     return <Fragment key={part.name}>
       <autoroutingphase name={`${part.name} power fanout`} phaseIndex={phaseIndex}
         autorouter="fanout" fanoutPourNetMap={planeNets}

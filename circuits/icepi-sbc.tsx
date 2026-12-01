@@ -1,4 +1,5 @@
-import { IcePiPowerFanout, planeDropPins, ddrPhaseIndex } from "./icepi-power-fanout"
+import { IcePiStorageFanout, storageNetNames } from "./icepi-storage-fanout"
+import { IcePiPowerFanout, planeDropPins, ddrPhaseIndex, storagePhaseIndex } from "./icepi-power-fanout"
 import { IcePiDdrRouting } from "./icepi-ddr-routing"
 import { IcePiSbcPart } from "./icepi-sbc-part"
 import { icePiDdrSource, icePiSbcLayout } from "./icepi-sbc-source"
@@ -38,6 +39,7 @@ export function IcePiSbc() {
         <IcePiSbcPart key={part.name} part={part} />
       ))}
       <IcePiDdrRouting source={icePiDdrSource} phaseIndex={ddrPhaseIndex} />
+      <IcePiStorageFanout />
       <IcePiPowerFanout />
       {nets
         .filter((net) => !ddrNetNames.has(net.name))
@@ -45,6 +47,7 @@ export function IcePiSbc() {
           <net
             key={net.name}
             name={net.selectorName}
+            routingPhaseIndex={storageNetNames.has(net.name) ? storagePhaseIndex : undefined}
             connectsTo={net.pins.filter((pin) => !planeDropPins.has(pin))}
             nominalTraceWidth={net.width}
             isGroundNet={net.name === "GND" || net.name === "/H3/AGND"}
