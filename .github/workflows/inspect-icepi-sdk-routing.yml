@@ -1,4 +1,4 @@
-name: Keep length-matching buses in the phase declared by the full memory TSX
+name: Measure each processor interface with the routed DDR and 63 peripheral nets in place
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,108 +6,42 @@ permissions:
   contents: read
   actions: read
 jobs:
-  build:
+  processor:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 56
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [independent, sequential]
+    env:
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/core
-          ref: 5a63088923952a66607b97bce64cbf93e88a5189
-          path: core
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
+          repository: tscircuit/tscircuit-autorouter
+          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
-      - working-directory: fanout
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-interface-groups
+          run-id: 46622052070
+          github-token: ${{ github.token }}
+          path: fresh
+      - working-directory: autorouter
         run: |
           bun install --frozen-lockfile
-          bun test tests/icepi-emmc-plane-site.test.ts
-          mkdir -p ../packages
-          npm pack --pack-destination ../packages --silent
-      - working-directory: core
-        name: Build Core with the plane fanout solver
-        run: |
-          node --input-type=module <<'JS'
-          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
-          const manifest = JSON.parse(readFileSync("package.json","utf8"))
-          manifest.overrides = { ...manifest.overrides, rollup: "4.44.1" }
-          manifest.devDependencies["@tscircuit/fanout-solver"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-fanout-solver-"))
-          writeFileSync("package.json", JSON.stringify(manifest))
-          JS
-          bun install
-          python3 - <<'PY'
-          from pathlib import Path
-          file=Path("lib/components/primitive-components/Breakout/create-implicit-breakout-point-solver-input.ts")
-          src=file.read_text()
-          start=src.index("const getImplicitBreakoutSolverBuses = ")
-          before="    if (bus.getSubcircuit().subcircuit_id !== subcircuitId) continue"
-          where=src.index(before,start)+len(before)
-          file.write_text(src[:where]+"\n    if (bus._parsedProps.routingPhaseIndex !== undefined) continue"+src[where:])
-          PY
-          python3 ../scripts/scope-declared-matching-buses.py
-          bun test tests/features/autoroutingphase-bus-routing-phase.test.tsx tests/breakout/custom-implicit-breakout-point-solver.test.tsx
-          bun run build
-          npm pack --pack-destination ../packages --silent
-      - uses: actions/upload-artifact@v4
-        with:
-          name: core-scoped-buses
-          path: packages/*.tgz
-  regional:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [memory, memory-and-storage]
-    env:
-      ICEPI_FANOUT: ${{ matrix.mode }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-      - uses: actions/download-artifact@v4
-        with:
-          name: latest-tested-router
-          run-id: 46616321426
-          github-token: ${{ github.token }}
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: core-scoped-buses
-          path: core-package
-      - name: Install the SDK with the integration build
-        run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3305", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
+          git apply ../scripts/icepi-preload-via.patch
+          cp ../scripts/route-icepi-interface-groups.ts scripts/
+          python3 ../scripts/keep-saved-copper-identity.py
+          timeout 48m bun scripts/route-icepi-interface-groups.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-regions-${{ matrix.mode }}
-          path: routing-results
+          name: processor-interfaces-${{ matrix.mode }}
+          path: calculated
+          if-no-files-found: ignore
