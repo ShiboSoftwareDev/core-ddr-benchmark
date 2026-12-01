@@ -32,9 +32,9 @@ const stack=getCopperLayerNames(srj.layerCount)
 srj.obstacles=srj.obstacles.map(o=>({...o,connectedTo:[...new Set([...o.connectedTo,...o.connectedTo.map(id=>alias.get(net(id))??id)])]}))
 const all=raw.map(t=>({...t,connection_name:alias.get(net(t.connection_name))??t.connection_name,route:t.route.map(q=>q.route_type==="via"?{...q,layers:stack}:q)}))
 all.push(...more)
-const newRoutes=[],report=[],started=Date.now()
+const newRoutes=[],report=[],unfinished=[],pairByRoute=new Map(),started=Date.now()
 const nativeDroplets=read("result/generated-processor.json.gz")
-function searchPair(pair,owner){
+function searchPair(pair,owner,avoid=[]){
  const [from,to]=pair.pointsToConnect
  const endLayers=p=>p.layer?[p.layer]:p.layers
  const common=endLayers(from).find(z=>endLayers(to).includes(z))
@@ -59,11 +59,11 @@ function searchPair(pair,owner){
  })
  const attempts=[]
  let chosen
- if(common&&!copper.hasConflict(seed,all)&&copper.clearsBoard(seed)) return seed
- for(const [padding,pitch] of [[4,2],[10,1.05],[20,0.75],...(process.env.INITIAL==='extended-escape'?[]:[[4,.40625],[15,.40625]])]){
+ if(common&&!copper.hasConflict(seed,all)&&!copper.hasConflict(seed,avoid)&&copper.clearsBoard(seed)) return seed
+ for(const [padding,pitch] of [[4,2],[10,1.05],[20,0.75]]){
    const step=copper.pitch(pitch)
-   if(pitch<.5 && Math.min(srj.bounds.maxX-srj.bounds.minX,span+padding+1)*Math.min(srj.bounds.maxY-srj.bounds.minY,span+padding+1)*stack.length/step**2>7800000) continue
    const grid=new LengthSearchGrid({input:state,window:{...window,targetMm:span+padding},trace:seed,obstacles:all,step})
+   const occupied=avoid.length?new LengthSearchGrid({input:state,window:{...window,targetMm:span+padding},trace:seed,obstacles:[...all,...avoid],step}):undefined
    const ends=(launches)=>{
     const nodes=new Map()
     for(const launch of launches){
@@ -100,13 +100,13 @@ function searchPair(pair,owner){
     for(let dir=0;dir<8;dir++){
      const neighbour=id+grid.offsets[dir],k=neighbour%grid.area
      if(neighbour<z*grid.area||neighbour>=(z+1)*grid.area||Math.abs(k%grid.columns-x)>1||Math.abs(Math.floor(k/grid.columns)-y)>1)continue
-     const next=cost+step*(dir<4?1:Math.SQRT2)
+     const next=cost+step*(dir<4?1:Math.SQRT2)+(occupied&&(occupied.blocked[neighbour]||!occupied.edgeIsClear(id,dir))?1.2:0)
      if(grid.blocked[neighbour]||next>=costs[neighbour]-1e-9||!grid.edgeIsClear(id,dir))continue
      costs[neighbour]=next;prev[neighbour]=id;queue.push(neighbour,next,next+h(neighbour))
     }
     if(grid.viaBlocked[cell])continue
     for(let other=0;other<grid.layers.length;other++){
-     const neighbour=other*grid.area+cell,next=cost+grid.viaCost
+     const neighbour=other*grid.area+cell,next=cost+grid.viaCost+(occupied?.viaBlocked[cell]?3:0)
      if(grid.blocked[neighbour]||next>=costs[neighbour]-1e-9)continue
      costs[neighbour]=next;prev[neighbour]=id;queue.push(neighbour,next,next+h(neighbour))
     }
@@ -149,7 +149,10 @@ function searchPair(pair,owner){
 }
 const span=r=>Math.max(...r.anchors.map(a=>a.x))-Math.min(...r.anchors.map(a=>a.x))+Math.max(...r.anchors.map(a=>a.y))-Math.min(...r.anchors.map(a=>a.y))
 const score=r=>(r.group?0:1e4)+(process.env.INITIAL==="processor-first"?(r.group==="Peripheral signals"?400:0):0)+span(r)
-for(const row of rows.toSorted((a,b)=>score(a)-score(b))){
+const feedback=JSON.parse(readFileSync("initial-pass/disconnection-causes.json","utf8"))
+const unresolvedNames=new Set(feedback.map(f=>f.name))
+const priority=row=>process.env.INITIAL.startsWith("constrained")&&unresolvedNames.has(row.name)?-1000:0
+for(const row of rows.toSorted((a,b)=>priority(a)-priority(b)||score(a)-score(b))){
  const groups=new Map(),root=x=>{let k=x;while(groups.has(k))k=groups.get(k);return k}
  const unique=new Map(row.anchors.map(p=>[[p.x.toFixed(6),p.y.toFixed(6),p.layer??p.layers?.join("/")].join(","),p]))
  const anchors=[...unique.values()],pairs=[]
@@ -174,9 +177,10 @@ for(const row of rows.toSorted((a,b)=>score(a)-score(b))){
   if(!track){failures.set(pairKey,(failures.get(pairKey)??0)+1);continue}
   track.pcb_trace_id="routed-island-"+newRoutes.length
   track.connection_name=row.conn.name
-  all.push(track);newRoutes.push(track);groups.set(left,right);routed++
+  all.push(track);newRoutes.push(track);pairByRoute.set(track,{pair,owner:row.conn.name});groups.set(left,right);routed++
   console.log("ROUTED_POWER_ISLAND",row.name,attempts,d.toFixed(2),newRoutes.length)
  }
+ if(row.group && pairs.some(p=>root(p.a.root)!==root(p.b.root)))unfinished.push({row,root,groups,pairs})
  const remaining=new Set(anchors.map(a=>root(a.root)))
  report.push({name:row.name,group:row.group??'Supply',attempts,routed,groupsLeft:remaining.size})
  console.log("POWER_REGION_RESULT",JSON.stringify(report.at(-1)))
@@ -185,3 +189,55 @@ for(const row of rows.toSorted((a,b)=>score(a)-score(b))){
  writeFileSync("downstream/after.json.gz",gzipSync(JSON.stringify([...raw,...newRoutes])))
  writeFileSync("downstream/rails.json",JSON.stringify(report))
 }
+
+
+const requests=new Map([...pairByRoute].map(([t,r])=>[t.pcb_trace_id,r]))
+const replaceAll=tracks=>all.splice(0,all.length,...tracks)
+function connect(request,id,locked,depth,attempt){
+ if(attempt.count>=16)return false
+ attempt.count++
+ const {pair,owner}=request,snapshot=all.slice(),eligible=t=>requests.has(t.pcb_trace_id)&&!locked.has(t.pcb_trace_id)
+ const soft=depth>0?snapshot.filter(eligible):[],hard=soft.length?snapshot.filter(t=>!eligible(t)):snapshot
+ replaceAll(hard)
+ let plan
+ try{plan=searchPair(pair,owner,soft)}catch(e){console.log("REPAIR_SEARCH_ERROR",String(e))}
+ replaceAll(snapshot)
+ if(!plan)return false
+ plan.pcb_trace_id=id
+ const checker=new RoutedBusCopper({...srj,buses:[],connections:[pair]},snapshot)
+ const conflicts=checker.conflicts(plan,soft)
+ if(conflicts.length>4||(!depth&&conflicts.length))return false
+ const occupied=new Set(conflicts),beforeLocks=new Set(locked)
+ replaceAll([...snapshot.filter(t=>!occupied.has(t)),plan]);locked.add(id)
+ for(const original of conflicts){
+  const moved=connect(requests.get(original.pcb_trace_id),original.pcb_trace_id,locked,depth-1,attempt)
+  if(!moved){replaceAll(snapshot);for(const key of [...locked])if(!beforeLocks.has(key))locked.delete(key);return false}
+ }
+ return true
+}
+let added=0
+for(let round=0;round<3;round++){
+ let progress=0
+ for(const {row,root,groups,pairs} of unfinished){
+  const tried=new Map()
+  for(const {a,b} of pairs){
+   const l=root(a.root),r=root(b.root)
+   if(l===r)continue
+   const k=[l,r].sort().join("|")
+   if((tried.get(k)??0)>=2)continue
+   tried.set(k,(tried.get(k)??0)+1)
+   const id="negotiated-bridge-"+added
+   const pair={...row.conn,name:row.conn.name+"-negotiated-"+added,pointsToConnect:[a,b]}
+   const request={pair,owner:row.conn.name},steps={count:0},depth=process.env.INITIAL==="constrained-first"?1:2
+   if(!connect(request,id,new Set(),depth,steps))continue
+   requests.set(id,request);groups.set(l,r);added++;progress++
+   console.log("REPAIRED_REGION",JSON.stringify({name:row.name,round,steps:steps.count}))
+  }
+ }
+ console.log("REGIONAL_PASS",round,progress)
+ if(!progress)break
+}
+const placements=all.filter(t=>requests.has(t.pcb_trace_id))
+writeFileSync("downstream/generated-processor.json.gz",gzipSync(JSON.stringify([...nativeDroplets,...placements])))
+writeFileSync("downstream/after.json.gz",gzipSync(JSON.stringify([...raw,...placements])))
+console.log("CONNECTED_REGION_PAIRS",added)
