@@ -1,4 +1,4 @@
-name: Cold-route all RAM supplies, timed memory signals, terminations and ordinary interfaces
+name: Inspect the common high-density failure on two cold full-board I/O schedules
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,116 +6,43 @@ permissions:
   contents: read
   actions: read
 jobs:
-  build:
+  processor:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/core
-          ref: 5a63088923952a66607b97bce64cbf93e88a5189
-          path: core
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - working-directory: fanout
-        run: |
-          bun install --frozen-lockfile
-          bun test tests/icepi-emmc-plane-site.test.ts
-          mkdir -p ../packages
-          npm pack --pack-destination ../packages --silent
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - name: Bundle the candidate solver from source for the Core integration run
-        run: |
-          bun build scripts/route-plane-and-timing-buses.ts --target=browser --external=@tscircuit/capacity-autorouter --outfile=core/lib/utils/autorouting/route-plane-and-timing-buses.js
-          python3 scripts/integrate-plane-and-timing-buses.py
-      - uses: actions/download-artifact@v4
-        with:
-          name: latest-tested-router
-          run-id: 46638957988
-          github-token: ${{ github.token }}
-          path: packages
-      - working-directory: core
-        name: Build Core with the plane fanout solver
-        run: |
-          node --input-type=module <<'JS'
-          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
-          const manifest = JSON.parse(readFileSync("package.json","utf8"))
-          manifest.overrides = { ...manifest.overrides, rollup: "4.44.1" }
-          manifest.devDependencies["@tscircuit/capacity-autorouter"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-capacity-autorouter-"))
-          manifest.devDependencies["@tscircuit/fanout-solver"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-fanout-solver-"))
-          writeFileSync("package.json", JSON.stringify(manifest))
-          JS
-          bun install
-          bun run build
-          npm pack --pack-destination ../packages --silent
-      - uses: actions/upload-artifact@v4
-        with:
-          name: core-joined-memory-phase
-          path: packages/*.tgz
-  route:
-    needs: build
+    timeout-minutes: 56
     strategy:
       fail-fast: false
       matrix:
-        order: [cpu-supply, all-supplies]
+        mode: [main, original-identity, immutable-copper]
+        board: [processor-first, peripherals-first]
     env:
-      MEMORY_SUPPLIES: ${{ matrix.order }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 185
+      MODE: ${{ matrix.mode }}
+      BOARD: ${{ matrix.board }}
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
         with:
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
+        with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: latest-tested-router
-          run-id: 46638957988
+          name: native-io-with-controller-and-ddr-${{ matrix.board }}
+          run-id: 46643141978
           github-token: ${{ github.token }}
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: core-joined-memory-phase
-          path: core-package
-      - name: Install the SDK with the integration build
+          path: fresh
+      - working-directory: autorouter
         run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=30s 170m bun scripts/inspect-icepi-sdk-routing.tsx
+          bun install --frozen-lockfile
+          cp ../scripts/check-icepi-processor-ports.ts scripts/
+          if [ "$MODE" = original-identity ]; then python3 ../scripts/keep-saved-copper-identity.py; fi
+          timeout 48m bun scripts/check-icepi-processor-ports.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cold-whole-board-memory-and-io-${{ matrix.order }}
-          path: routing-results
+          name: shared-failed-node-${{ matrix.board }}-${{ matrix.mode }}
+          path: calculated
+          if-no-files-found: ignore
