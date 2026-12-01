@@ -1,4 +1,4 @@
-name: Measure physical fanout length bounds and inspect DDR channel handoff routing
+name: Isolate a fast public fanout regression using a limited assignment budget
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,41 +6,46 @@ permissions:
   contents: read
   actions: read
 jobs:
-  processor:
-    runs-on: ubuntu-latest
-    timeout-minutes: 56
+  fanout:
     strategy:
       fail-fast: false
       matrix:
-        mode: [native, canonical, pad-obstacles]
+        seed: [17, 31, 45]
+        budget: [4, 16]
     env:
-      MODE: ${{ matrix.mode }}
+      SEED: ${{ matrix.seed }}
+      BUDGET: ${{ matrix.budget }}
+      ORDER: failed-first
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
-          path: autorouter
+          repository: tscircuit/fanout-solver
+          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
+          path: fanout
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: joint-fanout-board-memory-and-storage
-          run-id: 46630150958
+          name: scoped-regions-memory
+          run-id: 46628161541
           github-token: ${{ github.token }}
           path: fresh
-      - working-directory: autorouter
+      - working-directory: fanout
+        run: bun install --frozen-lockfile
+      - name: Compare the existing fanout and the compatible selection on decreasing pad counts
         run: |
-          bun install --frozen-lockfile
-          cp ../scripts/inspect-ddr-channel.ts scripts/
-          python3 ../scripts/keep-saved-copper-identity.py
-          timeout 48m bun scripts/inspect-ddr-channel.ts
+          mkdir -p calculated
+          for size in 6 9 12 15 18 21 24 27 30 33 36 39; do
+            timeout 16s bun scripts/reduce-fanout-case.ts "$size" || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ddr-boundary-handoff-${{ matrix.mode }}
+          name: fast-fanout-${{ matrix.seed }}-${{ matrix.budget }}
           path: calculated
           if-no-files-found: ignore

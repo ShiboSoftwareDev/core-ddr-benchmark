@@ -14,7 +14,9 @@ const closest=original.preparedBuses.map(b=>{const p=b.connections[0].sourcePoin
 const selected=new Set(closest.flatMap(b=>b.bus.connections.map(c=>c.connection.name)))
 const filterBuses=buses=>buses?.filter(b=>b.connectionNames.every(n=>selected.has(n)))
 const srjSubset={...args[0],connections:args[0].connections.filter(c=>selected.has(c.name)),buses:filterBuses(args[0].buses)}
-const options={...args[1],buses:filterBuses(args[1]?.buses)}
+const options={...args[1],maxLayerCombinations:Number(process.env.BUDGET),buses:filterBuses(args[1]?.buses)}
+const limits=options.sharedBoundary??srjSubset.bounds;
+srjSubset.obstacles=srjSubset.obstacles.filter(o=>o.center.x+o.width/2>=limits.minX-1&&o.center.x-o.width/2<=limits.maxX+1&&o.center.y+o.height/2>=limits.minY-1&&o.center.y-o.height/2<=limits.maxY+1)
 console.log("START_REDUCTION",JSON.stringify({seed,size,options:Object.keys(options),srj:Object.keys(srjSubset),firstBus:options.buses?.[0],obstacles:srjSubset.obstacles.length}))
 const s=new FanoutSolver(srjSubset,options)
 const seen=new WeakSet(),pool=new Map()
