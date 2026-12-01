@@ -1,4 +1,4 @@
-name: Route the H3 storage fanout and DDR through the complete TSX
+name: Route the full board with a native fanout region around each BGA
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -7,12 +7,6 @@ permissions:
   actions: read
 jobs:
   route:
-    strategy:
-      fail-fast: false
-      matrix:
-        order: [ddr-first, storage-first]
-    env:
-      ICEPI_PHASE_ORDER: ${{ matrix.order }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -56,5 +50,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fresh-full-board-${{ matrix.order }}
+          name: fresh-bga-board
           path: routing-results
