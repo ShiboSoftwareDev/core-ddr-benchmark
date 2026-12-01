@@ -1,4 +1,4 @@
-name: Route global DDR channels from automatically selected timing-feasible package escapes
+name: Localize remaining processor failures under full-board routing pressure
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,73 +6,42 @@ permissions:
   contents: read
   actions: read
 jobs:
-  fanout:
+  processor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
     strategy:
       fail-fast: false
       matrix:
-        agreement: [length, layer]
+        mode: [dense-first, short-first]
     env:
-      AGREEMENT: ${{ matrix.agreement }}
-      ORDER: failed-first
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - uses: actions/download-artifact@v4
-        with:
-          name: joint-fanout-board-memory-and-storage
-          run-id: 46630150958
-          github-token: ${{ github.token }}
-          path: fresh
-      - working-directory: fanout
-        run: bun install --frozen-lockfile
-      - run: bun scripts/assess-paired-fanout-lengths.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: length-aware-ddr-input-${{ matrix.agreement }}
-          path: calculated
-          if-no-files-found: ignore
-  interconnect:
-    needs: fanout
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        agreement: [length, layer]
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
           repository: tscircuit/tscircuit-autorouter
-          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
           path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: length-aware-ddr-input-${{ matrix.agreement }}
-          path: paired
+          name: fresh-interface-groups
+          run-id: 46622052070
+          github-token: ${{ github.token }}
+          path: fresh
       - working-directory: autorouter
         run: |
           bun install --frozen-lockfile
-          cp ../scripts/route-selected-ddr-exits.ts scripts/
-          bun scripts/route-selected-ddr-exits.ts
+          git apply ../scripts/icepi-preload-via.patch
+          cp ../scripts/route-icepi-interface-groups.ts scripts/
+          python3 ../scripts/keep-saved-copper-identity.py
+          timeout 100m bun scripts/route-icepi-interface-groups.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: routed-joint-channel-${{ matrix.agreement }}
-          path: routed
+          name: automatic-interface-split-${{ matrix.mode }}
+          path: calculated
           if-no-files-found: ignore

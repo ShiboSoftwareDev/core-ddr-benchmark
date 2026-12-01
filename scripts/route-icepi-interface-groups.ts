@@ -14,25 +14,37 @@ const physical=name=>{
  if(/AUDIO/.test(name))return "audio"
  return "power-and-control"
 }
-const order=["oscillators","audio","ethernet","USB","wireless","HDMI","GPIO","power-and-control"]
+const size=c=>Math.max(...c.pointsToConnect.flatMap(a=>c.pointsToConnect.map(b=>Math.hypot(a.x-b.x,a.y-b.y))))
+const density=c=>c.pointsToConnect.reduce((sum,p)=>sum+input.obstacles.filter(o=>Math.hypot(o.center.x-p.x,o.center.y-p.y)<1).length,0)/c.pointsToConnect.length
+const order=process.env.MODE==="dense-first"?["power-and-control","HDMI","GPIO","wireless","USB","ethernet","oscillators","audio"]:["oscillators","audio","ethernet","USB","wireless","HDMI","GPIO","power-and-control"]
 let copper=input.traces
-const report=[]
+const report=[],solvedNets=new Set(),failed=[]
 mkdirSync("../calculated",{recursive:true})
-for(const group of order){
- const connections=input.connections.filter(c=>physical(names.get(c.name)??c.name)===group)
- if(!connections.length)continue
+function route(connections,group,depth=0){
  let s
  try{
-  const srj={...input,connections,traces:process.env.MODE==="sequential"?copper:input.traces}
+  const srj={...input,connections,traces:copper}
   s=new AutoroutingPipelineSolver9_PreloadedTraceGraph(srj)
-  s.solve()
-  const traces=s.solved?s.getOutputSimpleRouteJson().traces:[]
+  // Stop the diagnostic trial when splitting the electrical cohort is cheaper than a global repair.
+  const started=Date.now()
+  while(!s.solved&&!s.failed&&Date.now()-started<(connections.length===1?95000:65000))s.step()
   if(s.solved){
-    writeFileSync("../calculated/"+group+".json.gz",gzipSync(JSON.stringify(traces)))
-    if(process.env.MODE==="sequential")copper=traces
+   copper=s.getOutputSimpleRouteJson().traces
+   for(const c of connections)solvedNets.add(c.name)
+   writeFileSync("../calculated/accepted.json.gz",gzipSync(JSON.stringify(copper)))
   }
-  report.push({group,nets:connections.length,preload:srj.traces.length,solved:s.solved,stage:s.getCurrentPhase(),error:s.error,traces:traces.length})
+  report.push({group,nets:connections.length,remaining:input.connections.length-solvedNets.size,stage:s.getCurrentPhase(),solved:s.solved,error:s.error,ms:Date.now()-started,names:connections.map(c=>names.get(c.name)??c.name)})
  }catch(error){report.push({group,nets:connections.length,error:String(error)})}
- console.log("INTERFACE_RESULT",JSON.stringify(report.at(-1)))
- writeFileSync("../calculated/report.json",JSON.stringify(report,null,2))
+ console.log("INTERFACE_RESULT",JSON.stringify(report.at(-1)).slice(0,1350))
+ writeFileSync("../calculated/report.json",JSON.stringify(report))
+ if(s?.solved)return
+ if(connections.length===1){failed.push(connections[0]);return}
+ const mid=Math.ceil(connections.length/2)
+ route(connections.slice(0,mid),group,depth+1);route(connections.slice(mid),group,depth+1)
 }
+for(const group of order){
+ const conns=input.connections.filter(c=>physical(names.get(c.name)??c.name)===group)
+ const sorted=conns.toSorted((a,b)=>process.env.MODE==="dense-first"?density(b)-density(a)||size(a)-size(b):size(a)-size(b))
+ if(sorted.length)route(sorted,group)
+}
+console.log("NATIVE_PROCESSOR_TOTAL",JSON.stringify({count:solvedNets.size,input:input.connections.length,failed:failed.map(c=>names.get(c.name)??c.name),copper:copper.length}))
