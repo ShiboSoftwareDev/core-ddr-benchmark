@@ -1,4 +1,4 @@
-name: Route the eight DDR lanes displaced by eighteen validated RAM supply escapes
+name: Compare geometric RAM via placement with timing-aware selection
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -8,16 +8,21 @@ permissions:
 jobs:
   routing:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 20
     strategy:
-      fail-fast: false
       matrix:
-        method: [matched-only, reroute-displaced, replan-board]
+        rule: [shortest, closest, fewest-vias]
     env:
-      METHOD: ${{ matrix.method }}
+      RULE: ${{ matrix.rule }}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/fanout-solver
+          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
+          path: fanout
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: tscircuit/bus-lanes-solver
@@ -28,28 +33,23 @@ jobs:
         with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: ram-supply-and-ddr-candidates
-          run-id: 46640643150
+          name: fresh-dedicated-ddr-supply
+          run-id: 46622052070
           github-token: ${{ github.token }}
-          path: plane-options
+          path: fresh
       - uses: actions/download-artifact@v4
         with:
-          name: native-matcher-controller-supply
-          run-id: 46636077651
+          name: physical-power-matcher-controller-supply-combined
+          run-id: 46636567078
           github-token: ${{ github.token }}
-          path: capture
-      - uses: actions/download-artifact@v4
-        with:
-          name: latest-tested-router
-          run-id: 46616321426
-          github-token: ${{ github.token }}
-          path: packages
-      - run: npm install --no-audit --no-fund --no-save ./packages/tscircuit-capacity-autorouter-*.tgz
+          path: matched
+      - working-directory: fanout
+        run: bun install --frozen-lockfile
       - working-directory: bus-solver
         run: bun install --frozen-lockfile
-      - run: timeout 78m bun scripts/route-displaced-ddr.ts
+      - run: timeout 24m bun scripts/score-ram-via-distances.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ddr-with-ram-supply-${{ matrix.method }}
-          path: measured
+          name: ram-geometry-${{ matrix.rule }}
+          path: plane-options
