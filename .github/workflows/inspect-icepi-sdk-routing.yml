@@ -1,4 +1,4 @@
-name: Find which completed DDR routes block the remaining paths
+name: Reduce the number of displaced DDR carriers
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        carrier: [0, 1, 2]
+        carrier: [1, 2]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,10 +44,18 @@ jobs:
           run-id: 46599897643
           github-token: ${{ github.token }}
           path: control
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: carrier-options-*
+          run-id: 46601653145
+          github-token: ${{ github.token }}
+          path: options
       - run: bun install --frozen-lockfile
         working-directory: bus-solver
-      - run: bun scripts/find-open-icepi-carriers.ts ${{ matrix.carrier }}
+      - run: bun scripts/replan-blocked-icepi-carriers.ts ${{ matrix.carrier }}
       - uses: actions/upload-artifact@v4
         with:
-          name: carrier-options-${{ matrix.carrier }}
-          path: carrier-candidates.json.gz
+          name: regional-options-${{ matrix.carrier }}
+          path: |
+            carrier-candidates.json.gz
+            regional-replacements.json.gz
