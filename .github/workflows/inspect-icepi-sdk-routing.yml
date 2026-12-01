@@ -1,4 +1,4 @@
-name: Trace detailed copper changes and check the geometry of failed local routes
+name: Measure physical BGA pad escape areas before and after automatic copper
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,98 +6,52 @@ permissions:
   contents: read
   actions: read
 jobs:
-  mesh:
-    runs-on: ubuntu-latest
-    timeout-minutes: 56
+  access:
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        mode: [shared-via, all-vias, before-later-supplies]
-        board: [processor-first, peripherals-first, storage]
+        sample: [storage,hdmi,wireless]
     env:
-      MODE: ${{ matrix.mode }}
-      BOARD: ${{ matrix.board }}
+      SAMPLE: ${{ matrix.sample }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
-          path: autorouter
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
+        with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ matrix.board == 'storage' && 'cold-whole-board-memory-and-io-cpu-supply' || format('native-io-with-controller-and-ddr-{0}', matrix.board) }}
-          run-id: ${{ matrix.board == 'storage' && 46646497447 || 46643141978 }}
+          name: ${{ matrix.sample == 'storage' && 'cold-whole-board-memory-and-io-cpu-supply' || matrix.sample == 'hdmi' && 'native-io-with-controller-and-ddr-processor-first' || 'native-io-with-controller-and-ddr-peripherals-first' }}
+          run-id: ${{ matrix.sample == 'storage' && 46646497447 || 46643141978 }}
           github-token: ${{ github.token }}
           path: fresh
-      - working-directory: autorouter
-        run: |
-          bun install --frozen-lockfile
-          cp ../scripts/try-real-via-reservations.ts scripts/
-          python3 ../scripts/reserve-native-via-sites.py
-          if [ "$MODE" = original-identity ]; then python3 ../scripts/keep-saved-copper-identity.py; fi
-          timeout 48m bun scripts/try-real-via-reservations.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/download-artifact@v4
         with:
-          name: reserved-vias-${{ matrix.board }}-${{ matrix.mode }}
-          path: calculated
-          if-no-files-found: ignore
-
-  cold:
-    strategy:
-      fail-fast: false
-      matrix:
-        order: [all-remaining, storage-before-supply]
-    env:
-      MEMORY_SUPPLIES: cpu-supply
-      IO_SCHEDULE: ${{ matrix.order }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 185
+          name: ordinary-astar-${{ matrix.sample }}-repair
+          run-id: 46650003558
+          github-token: ${{ github.token }}
+          path: search
+      - run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get install --no-install-recommends -y kicad python3-shapely
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native.kicad_pcb
+          /usr/bin/python3 scripts/compare-terminal-escape-area.py
+  copper:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
+        with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
         with:
-          name: latest-tested-router
-          run-id: 46638957988
+          name: cold-69-plane-drops-and-all-timed-ddr-check
+          run-id: 46650003558
           github-token: ${{ github.token }}
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: core-joined-memory-phase
-          run-id: 46646497447
-          github-token: ${{ github.token }}
-          path: core-package
-      - name: Install the SDK with the integration build
-        run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=30s 170m bun scripts/inspect-icepi-sdk-routing.tsx
+          path: native
+      - run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get install --no-install-recommends -y kicad
+          /usr/bin/python3 scripts/measure-filled-plane-connections.py
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: cold-integrated-remaining-schedule-${{ matrix.order }}
-          path: routing-results
+          name: complete-memory-board-islands-with-zone-copper
+          path: native/with-zones.json
