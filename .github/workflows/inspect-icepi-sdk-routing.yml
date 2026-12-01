@@ -1,4 +1,4 @@
-name: Identify exactly what blocks the remaining BGA pad exits
+name: Compare the existing Freerouting provider with the default TSX router on the remaining nets
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,78 +6,57 @@ permissions:
   contents: read
   actions: read
 jobs:
-  prepare:
-    strategy:
-      fail-fast: false
-      matrix:
-        schedule: [local,package-edge]
-    env:
-      INITIAL: ${{ matrix.schedule }}
+  route:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/checks
-          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
-          path: checks
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bga-escape-routing-solver
-          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
-          path: bga
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '25'}
       - uses: actions/download-artifact@v4
         with:
-          name: cold-protected-memory-io-peripherals-first
-          run-id: 46653731680
+          name: native-contacts-nominal-contact
+          run-id: 46681425750
           github-token: ${{ github.token }}
-          path: fresh
-      - uses: actions/download-artifact@v4
-        with:
-          name: prepared-current-ordinary-and-planes
-          run-id: 46654111675
-          github-token: ${{ github.token }}
-          path: prepared
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - working-directory: bga
-        run: bun install --frozen-lockfile
+          path: measured
       - uses: actions/download-artifact@v4
         with:
           name: routed-ddr-after-copper-contacts-nominal-contact
           run-id: 46681425750
           github-token: ${{ github.token }}
           path: height
-      - run: |
-          if [ "${{ matrix.schedule }}" = package-edge ]; then sed -i 's/const maxSteps = 3 \* cellsPerBallPitch/const maxSteps = Math.max(grid.columns, grid.rows)/' bga/lib/bga-escape-routing/findTerminalEscape.ts; fi
-          bun scripts/audit-terminal-trace-width.ts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: audited-bga-pad-access-${{ matrix.schedule }}
-          path: access.json
-  source-measurements:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
+          name: cold-protected-memory-io-peripherals-first
+          run-id: 46653731680
+          github-token: ${{ github.token }}
+          path: fresh
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: 1.4.2}
+      - run: bun scripts/check-kicad-connected-layers.ts
       - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
           sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
-          mkdir -p original
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o original/cm0.kicad_pcb
-          /usr/bin/python3 scripts/compare-routed-source-manufacturing.py
+          mkdir -p control native
+          cp measured/cm0.kicad_pcb control/
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o control/cm0.kicad_pro
+          cp control/cm0.kicad_pro native/
+          /usr/bin/python3 scripts/export-generated-control-board.py
+          curl -fsSL --retry 4 https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-2.6.0.jar -o freerouting.jar
+          echo 'a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729  freerouting.jar' | sha256sum -c
+      - name: Route the open connections locally with the 81 generated traces protected
+        run: |
+          java -Xmx5g -Djava.awt.headless=true -jar freerouting.jar -de control/cm0.dsn+control/cm0.kicad_pcb+control/cm0.kicad_pro -do control/cm0.ses --gui.enabled=false --api_server.enabled=false --usage_and_diagnostic_data.disable_analytics=true --router.max_threads=2 --router.autorouter.max_passes=64 --router.optimizer.enabled=false
+      - run: |
+          /usr/bin/python3 scripts/import-generated-control-routing.py
+          cp height/input.json.gz fresh/phase-1-input.json.gz
+          /usr/bin/python3 scripts/measure-native-project-ddr.py
       - uses: actions/upload-artifact@v4
-        with: {name: source-escape-properties, path: original/pad-escape-properties.json}
+        if: always()
+        with:
+          name: freerouting-comparison-with-locked-ddr
+          path: |
+            native
+            control/cm0.ses
+            control/cm0.dsn
