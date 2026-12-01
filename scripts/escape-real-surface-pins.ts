@@ -20,8 +20,12 @@ const named=t=>({...t,connection_name:owners.get(connectivity.getNetConnectedToI
 const stock=read("native-storage/phase-5-output.json.gz").traces
 const storageNames=new Set(board.connections.map(c=>c.name))
 const earlier=new Set(board.traces.map(t=>t.pcb_trace_id))
-const trunks=stock.filter(t=>storageNames.has(t.connection_name)&&!earlier.has(t.pcb_trace_id)).map(named)
+const requestedTrunks=stock.filter(t=>storageNames.has(t.connection_name)&&!earlier.has(t.pcb_trace_id)).map(named)
 const prior=board.traces.map(named),displaced=new Set(),failReasons={}
+const baseCopper=new RoutedBusCopper({...board,buses:[]},prior)
+const unsafe=new Set(requestedTrunks.filter(t=>baseCopper.hasConflict(t,prior)||!baseCopper.clearsBoard(t)).map(t=>t.connection_name))
+const trunks=requestedTrunks.filter(t=>!unsafe.has(t.connection_name))
+console.log("PRESERVED_STORAGE_CHECK",JSON.stringify({candidates:requestedTrunks.length,safe:trunks.length,lost:[...unsafe].map(n=>labels.get(n))}))
 const originals=new Set(board.traces.flatMap(t=>[coords(t.route[0]),coords(t.route.at(-1))]))
 const generated=[],stack=["top","inner1","inner2","bottom"],reports=[]
 for(const part of layout.parts.filter(p=>/bga/i.test(p.footprint))){
@@ -33,7 +37,7 @@ for(const part of layout.parts.filter(p=>/bga/i.test(p.footprint))){
  const axis=unique(pads.map(p=>p.center.x)),gaps=axis.slice(1).map((x,i)=>+(x-axis[i]).toFixed(5)).filter(x=>x>.15)
  const pitch=gaps.toSorted((a,b)=>gaps.filter(x=>x===b).length-gaps.filter(x=>x===a).length)[0]
  const bga={center:pads[0].center,pitch}
- const cons=native.map(c=>({...c,pointsToConnect:c.pointsToConnect.filter(p=>centers.has(coords(p))&&!originals.has(coords(p)))})).filter(c=>c.pointsToConnect.length&&(c.group!=="Supply"&&(process.env.INITIAL==="signals"||c.group!=="Storage")))
+ const cons=native.map(c=>({...c,pointsToConnect:c.pointsToConnect.filter(p=>centers.has(coords(p))&&!originals.has(coords(p)))})).filter(c=>c.pointsToConnect.length&&((c.group!=="Supply"||process.env.INITIAL==="with-supplies")&&c.group!=="Storage"))
  if(!cons.length)continue
  const dimensions={...board,connections:cons,traceClearance:board.minTraceToPadEdgeClearance,viaToPadClearance:board.minViaEdgeToPadEdgeClearance,via:{padDiameter:board.minViaPadDiameter,holeDiameter:board.minViaHoleDiameter},fixedTraces:[]}
  const request={board:dimensions,bga,signalLayers:[0,1,2,3]},grid=new BgaRoutingGrid(request)
@@ -52,7 +56,9 @@ for(const part of layout.parts.filter(p=>/bga/i.test(p.footprint))){
      if(!found.escape)break
      const site=found.escape.viaSite
      reserved.push(site);copper.viaKeepout[site]=1
-     const route=getReservedEscapeRoute({...t,...found.escape},copper).map(p=>p.route_type==="via"?{...p,layers:stack}:p)
+     const rawRoute=getReservedEscapeRoute({...t,...found.escape},copper)
+     if(rawRoute[1]?.route_type==="wire" && rawRoute[0].layer===rawRoute[1].layer && Math.hypot(rawRoute[0].x-rawRoute[1].x,rawRoute[0].y-rawRoute[1].y)<1e-9)rawRoute.splice(1,1)
+     const route=rawRoute.map(p=>p.route_type==="via"?{...p,layers:stack}:p)
      const trace={type:"pcb_trace",pcb_trace_id:"auto-bga-"+t.terminalId,connection_name:t.connection.name,route}
      const clashes=checked.conflicts(trace,owned),onBoard=checked.clearsBoard(trace),self=checked.isSelfShort(trace)
      if(clashes.length||!onBoard||self){

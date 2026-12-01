@@ -140,7 +140,10 @@ function searchPair(pair,owner){
    }
  }
 
- if(!chosen && process.env.DETAIL)console.log('POWER_SEARCH_BLOCKED',pair.name,JSON.stringify({from,to,attempts}))
+ if(!chosen && process.env.DETAIL){
+ const brief=p=>({x:p.x,y:p.y,l:p.layer??p.layers,id:p.pcb_port_id})
+ console.log('POWER_SEARCH_BLOCKED',pair.name,JSON.stringify({from:brief(from),to:brief(to),width,attempts}).slice(0,1900))
+ }
  return chosen
 }
 const span=r=>Math.max(...r.anchors.map(a=>a.x))-Math.min(...r.anchors.map(a=>a.x))+Math.max(...r.anchors.map(a=>a.y))-Math.min(...r.anchors.map(a=>a.y))
