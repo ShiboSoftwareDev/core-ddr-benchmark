@@ -1,4 +1,4 @@
-name: Check direct pad-to-pad routing on the ordinary connections where the capacity mesh stops
+name: Check which physical pads already share each poured power island on the routed memory board
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,54 +6,23 @@ permissions:
   contents: read
   actions: read
 jobs:
-  route:
-    runs-on: ubuntu-latest
-    timeout-minutes: 95
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {sample: hdmi, artifact: native-io-with-controller-and-ddr-processor-first, run: 46643141978}
-          - {sample: wireless, artifact: native-io-with-controller-and-ddr-peripherals-first, run: 46643141978}
-          - {sample: remaining, artifact: fresh-interface-groups, run: 46622052070}
-    env:
-      SAMPLE: ${{ matrix.sample }}
+  copper:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          run-id: ${{ matrix.run }}
+          name: verified-all-memory-and-termination
+          run-id: 46646387891
           github-token: ${{ github.token }}
-          path: fresh
-      - uses: actions/download-artifact@v4
-        if: matrix.sample == 'remaining'
-        with:
-          name: automatic-interface-split-dense-first
-          run-id: 46635838323
-          github-token: ${{ github.token }}
-          path: checkpoint
-      - uses: actions/download-artifact@v4
-        with:
-          name: latest-tested-router
-          run-id: 46638957988
-          github-token: ${{ github.token }}
-          path: packages
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - run: npm install --no-audit --no-fund --no-save ./packages/tscircuit-capacity-autorouter-*.tgz
-      - run: timeout 80m bun scripts/try-ordinary-terminal-paths.ts
+          path: native
+      - run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get install --no-install-recommends -y kicad
+          /usr/bin/python3 scripts/group-actual-plane-pads.py
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: ordinary-real-pads-${{ matrix.sample }}
-          path: calculated
+          name: memory-board-physical-power-islands
+          path: native/pad-islands.json
