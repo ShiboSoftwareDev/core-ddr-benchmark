@@ -1,4 +1,4 @@
-name: Ablate redundant carrier rerouting before packaging the bus fix
+name: Measure KiCad rule lengths and test the existing immutable-copper planner
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,41 +6,66 @@ permissions:
   contents: read
   actions: read
 jobs:
-  measure:
+  diagnose:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 36
     strategy:
       fail-fast: false
       matrix:
-        variant: [single-group-repair, single-group-and-width, wide-bend-preference]
+        include:
+          - {sample: ordinary, artifact: fresh-full-board, run: 46606102674, phase: 2}
+          - {sample: ddr, artifact: fresh-full-board-plane-first, run: 46610129023, phase: 4}
     env:
-      VARIANT: ${{ matrix.variant }}
+      SAMPLE: ${{ matrix.sample }}
+      PHASE_INDEX: ${{ matrix.phase }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 9c857a6aaa086c82f1610a4d9d33dfd0b91f38ea
-          path: bus-solver
+          repository: tscircuit/tscircuit-autorouter
+          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
+          path: autorouter
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: icepi-integrated-stack
-          run-id: 46598711589
-          github-token: ${{ github.token }}
-          path: captured
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
-      - run: node scripts/ablate-icepi-bus-repair.mjs
-      - working-directory: bus-solver
-        run: |
-          bun install --frozen-lockfile
-          bun run typecheck
-          bun test tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
-      - run: bun scripts/measure-icepi-bus-ablation.ts
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: fresh
+      - working-directory: autorouter
+        run: bun install --frozen-lockfile
+      - run: cp scripts/trace-icepi-ordinary-stages.ts autorouter/scripts/
+      - name: Solve the ordinary phase with phase transition logging
+        working-directory: autorouter
+        run: timeout 29m bun scripts/trace-icepi-ordinary-stages.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bus-repair-${{ matrix.variant }}
-          path: candidate
+          name: ordinary-calculated-${{ matrix.sample }}
+          path: calculated/
+          if-no-files-found: ignore
+  reference-lengths:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-ddr-audit
+          run-id: 46608150179
+          github-token: ${{ github.token }}
+          path: native
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-full-board
+          run-id: 46605127554
+          github-token: ${{ github.token }}
+          path: fresh
+      - run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get install --no-install-recommends -y kicad
+      - run: /usr/bin/python3 scripts/compare-icepi-native-lengths.py
