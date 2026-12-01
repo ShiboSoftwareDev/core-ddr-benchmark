@@ -1,0 +1,92 @@
+{
+  "board": "OrangeCrab r0.2.1",
+  "pcbAudit": {
+    "upstream": "orangecrab-fpga/orangecrab-hardware",
+    "pcbCommit": "c511d569fe2af39467041f888bc231020f40c6ac",
+    "pcbSha256": "4597f3ac08e21c09253b27ca1b9e26aaf3c3d3e2147b6c0d79c0dc6aa555e201",
+    "footprints": 163,
+    "copperPadsAndMechanicalHoles": 893,
+    "layers": 6,
+    "namedNets": 170,
+    "routableNets": 152,
+    "routableNetTerminals": 760,
+    "removedCopper": {
+      "segments": 7280,
+      "vias": 441,
+      "zones": 40
+    },
+    "errors": []
+  },
+  "fixtureCommit": "5b875b99c32fd575bb52366cae43a71eea449d6d",
+  "firstFanout": {
+    "reference": "U3",
+    "part": "LFE5U-25F-8MG285C",
+    "requests": 273,
+    "singlePortPlaneEscapes": 166,
+    "twoPortSignalEscapes": 107,
+    "constructorArgsSha256": "960a41cfdfe58959ae25eb225cd451056acef2411e5ff97313b689f213526fda"
+  },
+  "existingFixBuild": "https://github.com/ShiboSoftwareDev/core-ddr-benchmark/actions/runs/46698674123/artifacts/15514249799",
+  "existingFixPackagesSha256": {
+    "tscircuit-capacity-autorouter-0.0.1169.tgz": "e92267283e8b09d1d004f1939404cd7f5f844f7fb51422024795590a6c31d5c0",
+    "tscircuit-core-0.0.2495.tgz": "416835e5bffd7d9ab7ede249b40d77a4c16568c21550fcb60aa1a0db5f17ebca",
+    "tscircuit-fanout-solver-0.0.93.tgz": "319660ea8e45666ba9ff9f19707e8f83e8f10f7b788c0823dd1cc45cd09aaf10"
+  },
+  "runs": {
+    "published": {
+      "tscircuit": "0.0.3306",
+      "initialCopper": {
+        "traces": 0,
+        "vias": 0,
+        "preloaded": 0
+      },
+      "phasesStarted": [
+        "fanout"
+      ],
+      "fanoutError": "Fanout failed for U3: only 194 of 273 connections could escape to the breakout boundary. The breakout boundary is 0.7mm from the pads at its narrowest point, which all 273 escapes have to share. Give the fanout more room by increasing the breakout's padding, or by extending the breakout to include the parts crowding it (decoupling capacitors, series resistors) so their pads sit inside the boundary instead of against it.",
+      "netCount": 152,
+      "physicallyConnectedNets": [
+        "Net-(L1-Pad1)",
+        "Net-(L2-Pad1)",
+        "Net-(L3-Pad1)"
+      ],
+      "connectedDdrSignals": 0,
+      "ddrSignals": 50,
+      "copperPours": 52,
+      "pcbTraces": 0,
+      "pcbVias": 0,
+      "geometryErrors": [],
+      "membershipErrors": [],
+      "wallMs": 477823,
+      "skew": "unmeasurable"
+    },
+    "existingFixes": {
+      "tscircuit": "0.0.3306",
+      "initialCopper": {
+        "traces": 0,
+        "vias": 0,
+        "preloaded": 0
+      },
+      "phasesStarted": [
+        "fanout"
+      ],
+      "fanoutError": "Fanout failed for U3: only 194 of 273 connections could escape to the breakout boundary. The breakout boundary is 0.7mm from the pads at its narrowest point, which all 273 escapes have to share. Give the fanout more room by increasing the breakout's padding, or by extending the breakout to include the parts crowding it (decoupling capacitors, series resistors) so their pads sit inside the boundary instead of against it.",
+      "netCount": 152,
+      "physicallyConnectedNets": [
+        "Net-(L1-Pad1)",
+        "Net-(L2-Pad1)",
+        "Net-(L3-Pad1)"
+      ],
+      "connectedDdrSignals": 0,
+      "ddrSignals": 50,
+      "copperPours": 52,
+      "pcbTraces": 0,
+      "pcbVias": 0,
+      "geometryErrors": [],
+      "membershipErrors": [],
+      "wallMs": 478511,
+      "skew": "unmeasurable"
+    }
+  },
+  "renderedPngSha256": "7e92fc5b1a59173619eb2f20b821d1dbb7380c280ec4fff5d353ba30e1b3ad60"
+}
