@@ -1,4 +1,4 @@
-name: Trace detailed copper changes and check the geometry of failed local routes
+name: Check direct pad-to-pad routing on the ordinary connections where the capacity mesh stops
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -8,43 +8,52 @@ permissions:
 jobs:
   route:
     runs-on: ubuntu-latest
-    timeout-minutes: 56
+    timeout-minutes: 95
     strategy:
       fail-fast: false
       matrix:
-        mode: [standard, shared]
-        board: [processor-first, peripherals-first, storage]
+        sample: [storage,wireless,hdmi]
+        mode: [timed-only,all-previous]
     env:
+      SAMPLE: ${{ matrix.sample }}
       MODE: ${{ matrix.mode }}
-      BOARD: ${{ matrix.board }}
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
+        with: {persist-credentials: false}
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
-          path: autorouter
+          repository: tscircuit/bus-lanes-solver
+          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
+          path: bus-solver
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
+        with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ matrix.board == 'storage' && 'cold-whole-board-memory-and-io-cpu-supply' || format('native-io-with-controller-and-ddr-{0}', matrix.board) }}
-          run-id: ${{ matrix.board == 'storage' && 46646497447 || 46643141978 }}
+          name: ${{ matrix.sample == 'storage' && 'cold-whole-board-memory-and-io-cpu-supply' || matrix.sample == 'hdmi' && 'native-io-with-controller-and-ddr-processor-first' || 'native-io-with-controller-and-ddr-peripherals-first' }}
+          run-id: ${{ matrix.sample == 'storage' && 46646497447 || 46643141978 }}
           github-token: ${{ github.token }}
           path: fresh
-      - working-directory: autorouter
-        run: |
-          bun install --frozen-lockfile
-          cp ../scripts/route-with-completed-timing.ts scripts/
-          git apply ../scripts/icepi-actual-drill-center.patch
-          python3 ../scripts/replan-around-occupied-drills.py
-          timeout 42m bun scripts/route-with-completed-timing.ts
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.sample == 'storage' && 'reserved-vias-storage-all-vias' || matrix.sample == 'hdmi' && 'reserved-vias-processor-first-shared-via' || 'reserved-vias-peripherals-first-shared-via' }}
+          run-id: 46651082277
+          github-token: ${{ github.token }}
+          path: proposed
+      - uses: actions/download-artifact@v4
+        with:
+          name: latest-tested-router
+          run-id: 46638957988
+          github-token: ${{ github.token }}
+          path: packages
+      - working-directory: bus-solver
+        run: bun install --frozen-lockfile
+      - run: npm install --no-audit --no-fund --no-save ./packages/tscircuit-capacity-autorouter-*.tgz
+      - run: timeout 55m bun scripts/legalize-ordinary-around-completed-timing.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: completed-timing-and-${{ matrix.board }}-${{ matrix.mode }}
+          name: preserved-ordinary-${{ matrix.sample }}-${{ matrix.mode }}
           path: result
           if-no-files-found: ignore
       - run: python scripts/merge-normal-router-phase-for-kicad.py
@@ -59,35 +68,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: physical-completed-timing-and-${{ matrix.board }}-${{ matrix.mode }}
+          name: verified-preserved-ordinary-${{ matrix.sample }}-${{ matrix.mode }}
           path: native
           if-no-files-found: ignore
-  access:
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        sample: [storage]
-    env:
-      SAMPLE: ${{ matrix.sample }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/download-artifact@v4
-        with:
-          name: ${{ matrix.sample == 'storage' && 'cold-whole-board-memory-and-io-cpu-supply' || matrix.sample == 'hdmi' && 'native-io-with-controller-and-ddr-processor-first' || 'native-io-with-controller-and-ddr-peripherals-first' }}
-          run-id: ${{ matrix.sample == 'storage' && 46646497447 || 46643141978 }}
-          github-token: ${{ github.token }}
-          path: fresh
-      - uses: actions/download-artifact@v4
-        with:
-          name: ordinary-astar-${{ matrix.sample }}-repair
-          run-id: 46650003558
-          github-token: ${{ github.token }}
-          path: search
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad python3-shapely
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native.kicad_pcb
-          /usr/bin/python3 scripts/compare-terminal-escape-area.py
