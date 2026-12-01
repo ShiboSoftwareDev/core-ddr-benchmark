@@ -1,4 +1,4 @@
-name: Test drill access under the unchanged DDR routes with the fanout solver's own clearance rules
+name: Trace one native copper net through every representation of the processor handoff
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,39 +6,44 @@ permissions:
   contents: read
   actions: read
 jobs:
-  fanout:
+  processor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 56
     strategy:
       fail-fast: false
       matrix:
-        sites: [rules-only, adaptive]
+        mode: [native, shared-graph-map]
     env:
-      SITES: ${{ matrix.sites }}
-      ORDER: failed-first
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
+          repository: tscircuit/tscircuit-autorouter
+          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: fresh-full-board-ddr-first
-          run-id: 46610129023
+          name: fresh-interface-groups
+          run-id: 46622052070
           github-token: ${{ github.token }}
           path: fresh
-      - working-directory: fanout
-        run: bun install --frozen-lockfile
-      - run: bun scripts/refine-icepi-plane-landing.ts
+      - working-directory: autorouter
+        run: |
+          bun install --frozen-lockfile
+          git apply ../scripts/icepi-preload-via.patch
+          cp ../scripts/check-icepi-processor-ports.ts scripts/
+          if [ "$MODE" = shared-graph-map ]; then
+            python3 ../scripts/pass-pipeline-map-to-preload.py
+          fi
+          timeout 48m bun scripts/check-icepi-processor-ports.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-via-sites-${{ matrix.sites }}
+          name: processor-owner-${{ matrix.mode }}
           path: calculated
           if-no-files-found: ignore
