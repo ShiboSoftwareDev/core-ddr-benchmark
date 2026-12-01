@@ -1,4 +1,4 @@
-name: Compare carrier search bounds and repeat slow fixtures on both implementations
+name: Measure ordinary routing through copper islands already filled by Core
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,64 +6,78 @@ permissions:
   contents: read
   actions: read
 jobs:
-  measure:
+  islands:
     runs-on: ubuntu-latest
-    timeout-minutes: 26
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [fewer-blockers, one-seed]
-    env:
-      VARIANT: ${{ matrix.variant }}
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 23efe688dcfe107e503b961fa13cd66f63c8f03e
-          path: bus-solver
+          repository: tscircuit/checks
+          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
+          path: checks
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: icepi-integrated-stack
-          run-id: 46598711589
+          name: fresh-full-board
+          run-id: 46606102674
           github-token: ${{ github.token }}
-          path: captured
+          path: fresh
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
-      - run: node scripts/ablate-icepi-bus-repair.mjs
-      - working-directory: bus-solver
+      - run: |
+          mkdir -p checks/scripts
+          cp scripts/measure-icepi-pour-islands.ts checks/scripts/
+      - working-directory: checks
         run: |
           bun install --frozen-lockfile
-          bun run typecheck
-          bun test tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
-      - run: bun scripts/measure-icepi-bus-ablation.ts
+          bun scripts/measure-icepi-pour-islands.ts
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: bus-repair-${{ matrix.variant }}
-          path: candidate
-  slow-fixtures:
+          name: actual-pour-connectivity
+          path: prepared
+  diagnose:
+    needs: islands
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {variant: base, ref: b500ce08de0fbdfe2cbe426f911818f06c57ff53}
-          - {variant: simplified, ref: 23efe688dcfe107e503b961fa13cd66f63c8f03e}
+        sample: [all, power]
+    env:
+      SAMPLE: ${{ matrix.sample }}
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
         with:
-          repository: tscircuit/bus-lanes-solver
-          ref: ${{ matrix.ref }}
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
-      - run: bun install --frozen-lockfile
-      - name: Check formatting, types and exact package behavior
-        run: |
-          bun run format:check
-          bun run typecheck
-      - run: bun test --timeout 180000 tests/a13-cpu-byte0.test.ts tests/h3-native-carrier-source.test.ts tests/h616-declarative-skew.test.ts tests/repros/butterstick-shared-ddr.test.ts tests/repros/butterstick-branch-attachment.test.ts tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-full-board
+          run-id: 46606102674
+          github-token: ${{ github.token }}
+          path: fresh
+      - uses: actions/download-artifact@v4
+        with:
+          name: actual-pour-connectivity
+          path: prepared
+      - run: cp prepared/phase-2-input.json.gz fresh/phase-2-input.json.gz
+      - working-directory: autorouter
+        run: bun install --frozen-lockfile
+      - run: cp scripts/trace-icepi-ordinary-stages.ts autorouter/scripts/
+      - name: Solve the ordinary phase with phase transition logging
+        working-directory: autorouter
+        run: timeout 23m bun scripts/trace-icepi-ordinary-stages.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ordinary-calculated-${{ matrix.sample }}
+          path: calculated/
+          if-no-files-found: ignore
