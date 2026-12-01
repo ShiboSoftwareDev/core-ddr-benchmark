@@ -1,7 +1,7 @@
 import {readFileSync,writeFileSync,mkdirSync} from "node:fs"
 import {gzipSync,gunzipSync} from "node:zlib"
 import {AutoroutingPipelineSolver9_PreloadedTraceGraph as Pipeline} from "../lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/AutoroutingPipelineSolver9_PreloadedTraceGraph"
-import {getPcbTraceSelfShortLocation} from "@tscircuit/checks"
+import * as checks from "@tscircuit/checks"
 const read=p=>JSON.parse(gunzipSync(readFileSync(p)).toString())
 const srj=read("../fresh/phase-3-input.json.gz"),circuit=read("../fresh/circuit.json.gz")
 const labels=new Map(circuit.filter(t=>t.type==="source_net").map(t=>[t.name,t.source_net_id]))
@@ -25,7 +25,7 @@ function inspect(t){
    const pc=((c.x-a.x)*dx+(c.y-a.y)*dy)/len,pd=((d.x-a.x)*dx+(d.y-a.y)*dy)/len
    overlap+=Math.max(0,Math.min(len,Math.max(pc,pd))-Math.max(0,Math.min(pc,pd)))
  }
- return {points:route.length,short:getPcbTraceSelfShortLocation(route),overlap,mm:route.reduce((mm,p,i)=>i?mm+Math.hypot(p.x-route[i-1].x,p.y-route[i-1].y):mm,0)}
+ return {points:route.length,short:checks.getPcbTraceSelfShortLocation?.(route)??null,overlap,mm:route.reduce((mm,p,i)=>i?mm+Math.hypot(p.x-route[i-1].x,p.y-route[i-1].y):mm,0)}
 }
 let copper=srj.traces
 console.log("INPUT_GEOMETRY",inspect(copper.find(t=>t.pcb_trace_id===traceId)))
