@@ -1,4 +1,4 @@
-name: Test the best physically possible pad-to-pad span among the generated package escapes
+name: Compare compact physical fanout repros and render the exact before and after snapshots
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -10,9 +10,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sites: [memory, memory-and-storage]
+        sites: [before, after]
     env:
-      REGION: ${{ matrix.sites }}
+      MODE: ${{ matrix.sites }}
       ORDER: failed-first
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -27,18 +27,16 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
-      - uses: actions/download-artifact@v4
-        with:
-          name: joint-fanout-board-${{ matrix.sites }}
-          run-id: 46630150958
-          github-token: ${{ github.token }}
-          path: fresh
       - working-directory: fanout
         run: bun install --frozen-lockfile
-      - run: bun scripts/assess-paired-fanout-lengths.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: paired-window-candidates-${{ matrix.sites }}
-          path: calculated
-          if-no-files-found: ignore
+      - if: matrix.sites == 'after'
+        working-directory: fanout
+        run: |
+          cp ../scripts/select-cached-bus-escapes.ts lib/
+          python3 ../scripts/try-previous-bus-escapes.py
+      - working-directory: fanout
+        run: |
+          cp ../scripts/small-icepi-field.ts tests/fixtures/
+          cp ../scripts/ablate-compact-fanout.ts scripts/
+          cp ../scripts/compact-fanout-case.json tests/fixtures/
+          bun scripts/ablate-compact-fanout.ts
