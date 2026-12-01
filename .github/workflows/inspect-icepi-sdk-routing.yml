@@ -1,4 +1,4 @@
-name: Capture the timed DDR search after routing the 18 storage nets
+name: Escape the connected BGA pins declared inside each native fanout
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,14 +6,22 @@ permissions:
   contents: read
   actions: read
 jobs:
-  capture:
+  regional:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [memory-and-storage, all-signals]
+    env:
+      ICEPI_FANOUT: ${{ matrix.mode }}
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
+        with:
+          bun-version: 1.4.2
       - uses: actions/download-artifact@v4
         with:
           name: latest-tested-router
@@ -22,19 +30,31 @@ jobs:
           path: packages
       - uses: actions/download-artifact@v4
         with:
-          name: fresh-full-board-storage-first
+          name: core-implicit-fanout
           run-id: 46614161843
           github-token: ${{ github.token }}
-          path: fresh
-      - run: |
+          path: core-package
+      - name: Install the SDK with the integration build
+        run: |
           node --input-type=module <<'JS'
-          import {readdirSync,writeFileSync} from "node:fs"
-          const tar=readdirSync("packages").find(n=>n.endsWith(".tgz"))
-          writeFileSync("package.json", JSON.stringify({ name:"storage-matcher-capture",private:true,type:"module",dependencies:{"@tscircuit/capacity-autorouter":"file:./packages/"+tar} }))
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3305", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
           JS
           bun install
-      - run: bun scripts/capture-icepi-storage-matcher.ts
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: storage-ddr-length-input
-          path: capture
+          name: declared-bga-${{ matrix.mode }}
+          path: routing-results

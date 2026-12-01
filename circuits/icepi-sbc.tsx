@@ -1,6 +1,5 @@
-import { IcePiPowerFanout, planeDropPins, ddrPhaseIndex } from "./icepi-power-fanout"
 import { IcePiDdrRouting } from "./icepi-ddr-routing"
-import { IcePiSbcPart } from "./icepi-sbc-part"
+import { IcePiBgaFanout, isFanoutPin } from "./icepi-bga-fanout"
 import { icePiDdrSource, icePiSbcLayout } from "./icepi-sbc-source"
 
 const ddrNetNames = new Set(
@@ -35,17 +34,16 @@ export function IcePiSbc() {
       schematicDisabled
     >
       {parts.map((part) => (
-        <IcePiSbcPart key={part.name} part={part} />
+        <IcePiBgaFanout key={part.name} part={part} />
       ))}
-      <IcePiDdrRouting source={icePiDdrSource} phaseIndex={ddrPhaseIndex} />
-      <IcePiPowerFanout />
+      <IcePiDdrRouting source={icePiDdrSource} />
       {nets
         .filter((net) => !ddrNetNames.has(net.name))
         .map((net) => (
           <net
             key={net.name}
             name={net.selectorName}
-            connectsTo={net.pins.filter((pin) => !planeDropPins.has(pin))}
+            connectsTo={net.pins.filter(pin=>net.pins.length < 2 || !isFanoutPin(net,pin))}
             nominalTraceWidth={net.width}
             isGroundNet={net.name === "GND" || net.name === "/H3/AGND"}
             isPowerNet={net.name.startsWith("+")}
