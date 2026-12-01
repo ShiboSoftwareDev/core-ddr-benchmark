@@ -1,4 +1,5 @@
 import { Fragment } from "react"
+import { isPointInsidePolygon } from "@tscircuit/math-utils"
 import { icePiSbcLayout } from "./icepi-sbc-source"
 
 const { parts, nets, pours } = icePiSbcLayout
@@ -8,16 +9,20 @@ const planeNets = Object.fromEntries(
   ]),
 )
 const hasPlane = new Set(Object.values(planeNets).flat())
-const packages = parts.filter(part =>
-  /bga/i.test(part.footprint) ||
-  Object.values(part.pinLabels).filter(labels => labels.some(pin => /^PAD_[A-Z]+\d+$/.test(pin))).length >= 64,
-)
+const packages = parts.filter(part => /bga/i.test(part.footprint))
 const drops = packages.map(part => {
   const prefix = `.${part.name} > .`
   return {
     name: part.name,
     traces: nets.filter(net => hasPlane.has(net.selectorName)).flatMap(net =>
-      net.pins.filter(pin => pin.startsWith(prefix)).map(from => ({
+      net.pins.filter(pin => {
+        if (!pin.startsWith(prefix)) return false
+        const pad = part.pads.find(pad => pad.pin === pin.slice(prefix.length))
+        if (!pad) return false
+        const center = { x: part.x + pad.x, y: part.y + pad.y }
+        return pours.some(pour => pour.layer.startsWith("inner") &&
+          pour.selectorName === net.selectorName && isPointInsidePolygon(center, pour.outline))
+      }).map(from => ({
         from, to: `net.${net.selectorName}`, name: `${part.name}_${from.slice(prefix.length)}_plane`,
       })),
     ),

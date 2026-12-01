@@ -50,6 +50,7 @@ circuit.on("autorouting:error", (event) => {
   record({ event: event.type, phase: event.phaseName, error: event.error?.message })
 })
 circuit.on("solver:started", (event) => {
+  if (event.solverName === "FanoutSolver") saveCapture("fanout-" + phaseCount, event.solverConstructorArgs ?? [event.solverParams])
   record({ event: event.type, solver: event.solverName, component: event.componentName })
 })
 circuit.on("solver:ended", (event) => {

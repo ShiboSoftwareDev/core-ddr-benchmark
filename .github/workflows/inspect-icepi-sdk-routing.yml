@@ -1,4 +1,4 @@
-name: Trace ordinary routing through the upstream Pipeline 9 stages
+name: Test the power plane solver on the full iCE/Pi placement
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,41 +6,94 @@ permissions:
   contents: read
   actions: read
 jobs:
-  diagnose:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 32
-    strategy:
-      fail-fast: false
-      matrix:
-        sample: [all, signals, power]
-    env:
-      SAMPLE: ${{ matrix.sample }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
+        with:
+          repository: tscircuit/core
+          ref: 5a63088923952a66607b97bce64cbf93e88a5189
+          path: core
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
-          path: autorouter
+          repository: tscircuit/fanout-solver
+          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
+          path: fanout
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
+      - working-directory: fanout
+        run: |
+          bun install --frozen-lockfile
+          bun test tests/icepi-emmc-plane-site.test.ts
+          mkdir -p ../packages
+          npm pack --pack-destination ../packages --silent
+      - working-directory: core
+        name: Build Core with the plane fanout solver
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
+          const manifest = JSON.parse(readFileSync("package.json","utf8"))
+          manifest.devDependencies["@tscircuit/fanout-solver"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-fanout-solver-"))
+          writeFileSync("package.json", JSON.stringify(manifest))
+          JS
+          bun install
+          bun run build
+          npm pack --pack-destination ../packages --silent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-plane-fanout
+          path: packages/*.tgz
+  route:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [ddr-first, plane-first]
+    env:
+      ICEPI_PHASE_ORDER: ${{ matrix.order }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
       - uses: actions/download-artifact@v4
         with:
-          name: fresh-full-board
+          name: latest-tested-router
           run-id: 46606102674
           github-token: ${{ github.token }}
-          path: fresh
-      - working-directory: autorouter
-        run: bun install --frozen-lockfile
-      - run: cp scripts/trace-icepi-ordinary-stages.ts autorouter/scripts/
-      - name: Solve the ordinary phase with phase transition logging
-        working-directory: autorouter
-        run: timeout 23m bun scripts/trace-icepi-ordinary-stages.ts
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-plane-fanout
+          path: core-package
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3305", react: "19.1.0", "@tscircuit/math-utils": "^0.0.34" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ordinary-calculated-${{ matrix.sample }}
-          path: calculated/
-          if-no-files-found: ignore
+          name: fresh-full-board-${{ matrix.order }}
+          path: routing-results
