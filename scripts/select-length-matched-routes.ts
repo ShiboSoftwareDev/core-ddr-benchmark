@@ -7,7 +7,7 @@ function sameTerminal(a: Trace["route"][number] | undefined, b: Trace["route"][n
 }
 
 function orientCandidate(trace: Trace, candidate: Trace): Trace | undefined {
-  if (candidate.connection_name !== trace.connection_name) return
+  if (!trace.connection_name || candidate.connection_name !== trace.connection_name) return
   const first = trace.route[0]
   const last = trace.route.at(-1)
   if (sameTerminal(first, candidate.route[0]) && sameTerminal(last, candidate.route.at(-1))) {
@@ -28,10 +28,10 @@ export function selectLengthMatchedRoutes({
   fixedConnectionNames?: string[]
 }): Trace[] {
   if (!matchedTraces?.length) return [...routedTraces]
-  const fixed = [...(input.traces ?? []), ...routedTraces.filter(t => fixedConnectionNames?.includes(t.connection_name))]
+  const fixed = [...(input.traces ?? []), ...routedTraces.filter(t => t.connection_name && fixedConnectionNames?.includes(t.connection_name))]
   const copper = new RoutedBusCopper(input, fixed)
   return routedTraces.map(trace => {
-    if (fixedConnectionNames?.includes(trace.connection_name)) return trace
+    if (!trace.connection_name || fixedConnectionNames?.includes(trace.connection_name)) return trace
     for (const proposal of matchedTraces) {
       const candidate = orientCandidate(trace, proposal)
       if (candidate && copper.clearsBoard(candidate) && !copper.isSelfShort(candidate) &&
