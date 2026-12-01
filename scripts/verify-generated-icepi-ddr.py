@@ -75,6 +75,14 @@ ports = {}
 for b in srj["buses"]:
     for path in b.get("lengthMatchingPaths", []):
         ports[path["connectionName"]] = path
+connections = {c["name"]: c for c in srj["connections"]}
+for bus in srj["buses"]:
+    for name in bus["connectionNames"] + bus.get("referenceConnectionNames", []):
+        if name in ports:
+            continue
+        endpoints = connections[name]["pointsToConnect"]
+        assert len(endpoints) == 2, (net_names[name], endpoints)
+        ports[name] = {"from": endpoints[0], "to": endpoints[1]}
 measured = {}
 open_nets = []
 for name, path in ports.items():
