@@ -8,7 +8,7 @@ import {fixedCopper,VectorScene,clearanceToCopper} from "../../bus-solver/lib/ve
 import {CopperIndex} from "../../bus-solver/lib/copper-index"
 import {boardSegmentIsClear} from "../../bus-solver/lib/board-outline"
 const read=p=>JSON.parse(gunzipSync(readFileSync("../"+p)).toString())
-const base=read("fresh/phase-5-input.json.gz"),circuit=read("fresh/circuit.json.gz").map(e=>e.type==="pcb_plated_hole"&&["hole_with_polygon_pad","pill_hole_with_rect_pad","circular_hole_with_rect_pad"].includes(e.shape)?{...e,hole_offset_x:e.hole_offset_x??0,hole_offset_y:e.hole_offset_y??0}:e)
+const base=read("fresh/current-input.json.gz"),circuit=read("fresh/circuit.json.gz").map(e=>e.type==="pcb_plated_hole"&&["hole_with_polygon_pad","pill_hole_with_rect_pad","circular_hole_with_rect_pad"].includes(e.shape)?{...e,hole_offset_x:e.hole_offset_x??0,hole_offset_y:e.hole_offset_y??0}:e)
 const physicalInput=base,physicalCircuit=circuit,physicalLayout=read("circuits/icepi-sbc.json.gz")
 const physicalGraphics=JSON.parse(readFileSync(process.cwd().endsWith("/checks")?"../fresh/physical-graphics.json":"fresh/physical-graphics.json","utf8"))
 const more=physicalGraphics.flatMap((g,i)=>g.path.slice(1).map((b,j)=>({type:"pcb_trace",pcb_trace_id:"component-graphic-"+i+"-"+j,connection_name:"@fabricated-graphic-"+i,route:[g.path[j],b].map(p=>({...p,layer:g.layer,route_type:"wire",width:g.width}))})))
