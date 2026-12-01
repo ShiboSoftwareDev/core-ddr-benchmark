@@ -1,4 +1,4 @@
-name: Continue all remaining board interfaces from the physically checked storage and memory phase
+name: Route local power connections to the actual filled copper islands of the TSX
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,61 +6,23 @@ permissions:
   contents: read
   actions: read
 jobs:
-  islands:
-    runs-on: ubuntu-latest
-    timeout-minutes: 16
+  plane:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
+        with: {persist-credentials: false}
       - uses: actions/checkout@v4
         with:
           repository: tscircuit/checks
           ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
           path: checks
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: fresh-full-board
-          run-id: 46606102674
-          github-token: ${{ github.token }}
-          path: unphased
-      - uses: actions/download-artifact@v4
-        with:
-          name: cold-whole-board-memory-and-io-cpu-supply
-          run-id: 46646497447
-          github-token: ${{ github.token }}
-          path: fresh
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - run: |
-          mkdir -p checks/scripts
-          cp scripts/prepare-all-remaining-board-nets.ts checks/scripts/
-      - working-directory: checks
-        run: |
-          bun install --frozen-lockfile
-          bun scripts/prepare-all-remaining-board-nets.ts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: prepared-current-ordinary-and-planes
-          path: prepared
-  route:
-    needs: islands
-    strategy:
-      fail-fast: false
-      matrix:
-        order: [peripherals-first,processor-first,power-first]
-    env:
-      ORDER: ${{ matrix.order }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 150
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
-          path: autorouter
+          repository: tscircuit/bus-lanes-solver
+          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
+          path: bus-solver
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: {bun-version: 1.4.2}
@@ -72,24 +34,37 @@ jobs:
           path: fresh
       - uses: actions/download-artifact@v4
         with:
-          name: completed-timing-and-storage-standard
-          run-id: 46652731572
-          github-token: ${{ github.token }}
-          path: solved-storage
-      - uses: actions/download-artifact@v4
-        with:
           name: prepared-current-ordinary-and-planes
+          run-id: 46654111675
+          github-token: ${{ github.token }}
           path: prepared
-      - working-directory: autorouter
+      - working-directory: bus-solver
+        run: bun install --frozen-lockfile
+      - working-directory: checks
         run: |
           bun install --frozen-lockfile
-          git apply ../scripts/icepi-actual-drill-center.patch
-          python3 ../scripts/replan-around-occupied-drills.py
-          cp ../scripts/continue-complete-design.ts scripts/
-          timeout 130m bun scripts/continue-complete-design.ts
+          python3 ../scripts/expose-existing-copper-roots.py
+          mkdir -p scripts
+          cp ../scripts/route-real-poured-islands.ts scripts/
+          bun scripts/route-real-poured-islands.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: complete-board-progress-${{ matrix.order }}
-          path: calculated
+          name: direct-plane-islands-from-board
+          path: result
+          if-no-files-found: ignore
+      - run: python scripts/merge-normal-router-phase-for-kicad.py
+      - run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
+          mkdir -p native
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+          /usr/bin/python3 scripts/verify-generated-icepi-ddr.py
+          /usr/bin/python3 scripts/compare-icepi-native-lengths.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: independently-verified-power-island-bridges
+          path: native
           if-no-files-found: ignore
