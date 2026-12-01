@@ -1,4 +1,4 @@
-name: Measure ordinary routing through copper islands already filled by Core
+name: Replay the actual DDR repair handoff and verify the first noncanonical via
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,78 +6,51 @@ permissions:
   contents: read
   actions: read
 jobs:
-  islands:
-    runs-on: ubuntu-latest
-    timeout-minutes: 16
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/checks
-          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
-          path: checks
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: fresh-full-board
-          run-id: 46606102674
-          github-token: ${{ github.token }}
-          path: fresh
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - run: |
-          mkdir -p checks/scripts
-          cp scripts/measure-icepi-pour-islands.ts checks/scripts/
-      - working-directory: checks
-        run: |
-          bun install --frozen-lockfile
-          bun scripts/measure-icepi-pour-islands.ts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: actual-pour-connectivity
-          path: prepared
-  diagnose:
-    needs: islands
-    runs-on: ubuntu-latest
-    timeout-minutes: 32
+  repair:
     strategy:
       fail-fast: false
       matrix:
-        sample: [all, power]
-    env:
-      SAMPLE: ${{ matrix.sample }}
+        input: [original, normalized]
+    runs-on: ubuntu-latest
+    timeout-minutes: 42
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
           repository: tscircuit/tscircuit-autorouter
-          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
           path: autorouter
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: strict-ddr-via-boundary
+          run-id: 46615250283
+          github-token: ${{ github.token }}
+          path: joint
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
-      - uses: actions/download-artifact@v4
-        with:
-          name: fresh-full-board
-          run-id: 46606102674
-          github-token: ${{ github.token }}
-          path: fresh
-      - uses: actions/download-artifact@v4
-        with:
-          name: actual-pour-connectivity
-          path: prepared
-      - run: cp prepared/phase-2-input.json.gz fresh/phase-2-input.json.gz
+      - run: cp scripts/replay-icepi-joint-repair.ts autorouter/scripts/
       - working-directory: autorouter
         run: bun install --frozen-lockfile
-      - run: cp scripts/trace-icepi-ordinary-stages.ts autorouter/scripts/
-      - name: Solve the ordinary phase with phase transition logging
-        working-directory: autorouter
-        run: timeout 23m bun scripts/trace-icepi-ordinary-stages.ts
+      - if: matrix.input == 'normalized'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          f=Path("autorouter/lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/Pipeline9JointDrcRepairSolver.ts")
+          src=f.read_text()
+          src='import { canonicalizePipeline9HdRoutes } from "./canonicalizePipeline9HdRoutes"\n'+src
+          start=src.index("const combinePreloadedTraceSectionGroup =")
+          a=src.index("  return {\n    connectionName: syntheticConnectionName,",start)
+          b=src.index("\n  }\n}",a)
+          src=src[:a]+src[a:b].replace("  return {\n","  return canonicalizePipeline9HdRoutes([{\n",1)+"\n  }])[0]!"+src[b+4:]
+          f.write_text(src)
+          PY
+      - working-directory: autorouter
+        run: bun scripts/replay-icepi-joint-repair.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ordinary-calculated-${{ matrix.sample }}
-          path: calculated/
+          name: replayed-ddr-repair-${{ matrix.input }}
+          path: results/
           if-no-files-found: ignore
