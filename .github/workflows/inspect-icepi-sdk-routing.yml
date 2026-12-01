@@ -1,4 +1,4 @@
-name: Inspect the captured iCE/Pi length-matching failure
+name: Find which completed DDR routes block the remaining paths
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [control, earlier-physical-checks, nominal-before-search]
+        carrier: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,12 +32,22 @@ jobs:
           run-id: 46598711589
           github-token: ${{ github.token }}
           path: captured
+      - uses: actions/download-artifact@v4
+        with:
+          name: length-audit-earlier-physical-checks
+          run-id: 46599897643
+          github-token: ${{ github.token }}
+          path: physical
+      - uses: actions/download-artifact@v4
+        with:
+          name: length-audit-control
+          run-id: 46599897643
+          github-token: ${{ github.token }}
+          path: control
       - run: bun install --frozen-lockfile
         working-directory: bus-solver
-      - run: bun scripts/inspect-icepi-captured-matcher.ts ${{ matrix.variant }}
+      - run: bun scripts/find-open-icepi-carriers.ts ${{ matrix.carrier }}
       - uses: actions/upload-artifact@v4
         with:
-          name: length-audit-${{ matrix.variant }}
-          path: |
-            length-audit.json
-            matched-traces.json.gz
+          name: carrier-options-${{ matrix.carrier }}
+          path: carrier-candidates.json.gz
