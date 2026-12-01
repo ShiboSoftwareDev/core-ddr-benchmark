@@ -1,4 +1,4 @@
-name: Keep package-edge BGA exits together with physically length-matched DDR copper
+name: Measure local copper repairs and trace the unbroken ground-plane failure
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,64 +6,89 @@ permissions:
   contents: read
   actions: read
 jobs:
-  prepare:
+  fit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
-        schedule: [all-packages]
-    env:
-      INITIAL: ${{ matrix.schedule }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
+        schedule: [signals, all]
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/checks
-          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
-          path: checks
-          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: tscircuit/bus-lanes-solver
           ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
           path: bus-solver
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bga-escape-routing-solver
-          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
-          path: bga
-          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: {bun-version: 1.4.2}
+      - uses: actions/download-artifact@v4
+        with:
+          name: physical-ddr-and-future-package-exits
+          run-id: 46690120815
+          github-token: ${{ github.token }}
+          path: guard
       - uses: actions/download-artifact@v4
         with:
           name: cold-protected-memory-io-peripherals-first
           run-id: 46653731680
           github-token: ${{ github.token }}
           path: fresh
-      - uses: actions/download-artifact@v4
-        with:
-          name: prepared-current-ordinary-and-planes
-          run-id: 46654111675
-          github-token: ${{ github.token }}
-          path: prepared
-      - uses: actions/download-artifact@v4
-        with:
-          name: routed-ddr-after-copper-contacts-nominal-contact
-          run-id: 46681425750
-          github-token: ${{ github.token }}
-          path: height
+      - run: |
+          python3 scripts/include-stackup-in-route-length.py
+          python3 scripts/fit-physical-contact-windows.py
       - working-directory: bus-solver
         run: bun install --frozen-lockfile
-      - working-directory: bga
-        run: bun install --frozen-lockfile
-      - run: |
-          sed -i 's/const maxSteps = 3 \* cellsPerBallPitch/const maxSteps = Math.max(grid.columns, grid.rows) * Math.SQRT2/' bga/lib/bga-escape-routing/findTerminalEscape.ts
-          bun scripts/keep-previously-reachable-bga-pads.ts
+      - run: timeout 25m bun scripts/repair-copper-by-the-blocked-pad.ts
+        env:
+          EXITS: ${{ matrix.schedule }}
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: physical-ddr-and-future-package-exits
-          path: guard
+          name: locally-repaired-ddr-${{ matrix.schedule }}
+          path: repaired
+      - run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
+          mkdir -p native
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+          /usr/bin/python3 scripts/check-pure-tsx-board.py
+          /usr/bin/python3 scripts/measure-native-project-ddr.py
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        geometry: [as-authored, without-plane-strips, two-signal-layers]
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: 1.4.2}
+      - uses: actions/download-artifact@v4
+        with:
+          name: cold-sdk-plane-boundaries-source-plane-and-signal-layers
+          run-id: 46689116960
+          github-token: ${{ github.token }}
+          path: fresh
+      - uses: actions/download-artifact@v4
+        with:
+          name: router-with-ordinary-gap-clearance
+          run-id: 46678349699
+          github-token: ${{ github.token }}
+          path: packages
+      - run: |
+          node -e 'const fs=require("fs");const f=fs.readdirSync("packages").find(n=>n.startsWith("tscircuit-capacity-autorouter-"));fs.writeFileSync("package.json",JSON.stringify({private:true,type:"module",dependencies:{"@tscircuit/capacity-autorouter":"file:./packages/"+f}}))'
+          bun install
+      - run: timeout 25m bun scripts/profile-ddr-ground-plane.ts
+        env:
+          COPPER: ${{ matrix.geometry }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ddr-physical-plane-profile-${{ matrix.geometry }}
+          path: profile
