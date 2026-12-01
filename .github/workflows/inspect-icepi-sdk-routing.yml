@@ -1,4 +1,4 @@
-name: Capture the invalid via at the end of DDR routing around 162 plane fanouts
+name: Route the complete board through fixed plated pads in the storage fanout
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,54 +6,97 @@ permissions:
   contents: read
   actions: read
 jobs:
-  diagnose:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 62
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {sample: ddr, artifact: fresh-full-board-plane-first, run: 46610129023, phase: 4}
-    env:
-      SAMPLE: ${{ matrix.sample }}
-      PHASE_INDEX: ${{ matrix.phase }}
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
           repository: tscircuit/tscircuit-autorouter
-          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
           path: autorouter
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          run-id: ${{ matrix.run }}
+          name: tested-routing-packages
+          run-id: 46605127554
           github-token: ${{ github.token }}
-          path: fresh
-      - working-directory: autorouter
-        run: bun install --frozen-lockfile
-      - run: cp scripts/trace-icepi-ordinary-stages.ts autorouter/scripts/
-      - working-directory: autorouter
-        name: Record the actual via coordinates at the existing validation boundary
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          f=Path("node_modules/@tscircuit/repair04/lib/getRepairViaGeometry.ts")
-          guard='      throw new Error("repair04 new-via guard requires valid colocated vias")'
-          s=f.read_text()
-          assert guard in s
-          f.write_text(s.replace(guard,'      console.log("INVALID_THROUGH_VIA", JSON.stringify({connectionName:route.connectionName, rootConnectionName:route.rootConnectionName, pointIndex:i, a, b, viaDiameter:route.viaDiameter, layerCount, delta:Math.hypot(a.x-b.x,a.y-b.y), neighbors:route.route.slice(Math.max(0,i-3),i+3)}))\n'+guard))
-          PY
-      - name: Solve the ordinary phase with phase transition logging
+          path: packages
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Apply the named-path integration to current main
         working-directory: autorouter
-        run: timeout 54m bun scripts/trace-icepi-ordinary-stages.ts
+        run: git apply --check ../scripts/icepi-router-integration.patch && git apply ../scripts/icepi-router-integration.patch
+      - name: Build the autorouter with the tested solver
+        working-directory: autorouter
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
+          const manifest = JSON.parse(readFileSync("package.json", "utf8"))
+          const tarball = readdirSync("../packages").find((name) => name.startsWith("tscircuit-bus-lanes-solver-"))
+          manifest.devDependencies["@tscircuit/bus-lanes-solver"] = "file:../packages/" + tarball
+          writeFileSync("package.json", JSON.stringify(manifest))
+          JS
+          bun install
+          bun test tests/repro/pipeline9-explicit-width-terminal-pairs.test.ts tests/solvers/explicit-width-path-cycle.test.ts tests/solvers/partial-path-bus-width.test.ts tests/features/pipeline9-joint-drc-repair-stages.test.ts tests/features/pipeline9-repair-result-selection.test.ts
+          bun run build
+          mkdir -p ../latest
+          npm pack --pack-destination ../latest --silent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: latest-tested-router
+          path: latest/*.tgz
+  route:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [storage-first]
+    env:
+      ICEPI_PHASE_ORDER: ${{ matrix.order }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: latest-tested-router
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-plane-fanout
+          run-id: 46610129023
+          github-token: ${{ github.token }}
+          path: core-package
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3305", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: strict-ddr-via-boundary
-          path: calculated/
-          if-no-files-found: ignore
+          name: fresh-full-board-${{ matrix.order }}
+          path: routing-results

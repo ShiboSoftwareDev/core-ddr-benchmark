@@ -13,7 +13,7 @@ diff --git a/lib/solvers/createRoutedBusLengthSolver.ts b/lib/solvers/createRout
 new file mode 100644
 --- /dev/null
 +++ b/lib/solvers/createRoutedBusLengthSolver.ts
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,146 @@
 +import { RoutedBusLengthSolver, type Trace } from "@tscircuit/bus-lanes-solver"
 +import { convertSimplifiedPcbTraceToHighDensityRoute } from "lib/autorouter-pipelines/AutoroutingPipeline11_Simplification/convertSimplifiedPcbTraceToHighDensityRoute"
 +import type { HighDensityRoute } from "lib/types/high-density-types"
@@ -35,6 +35,33 @@ new file mode 100644
 +    )
 +  })
 +  return { ...trace, route }
++}
++
++function getFixedBusTraceSections(
++  trace: SimplifiedPcbTrace,
++  throughViaLayers?: string[],
++): Trace[] {
++  if (!trace.route.some((point) => point.route_type === "through_obstacle")) {
++    return [toBusTrace(trace, throughViaLayers)]
++  }
++  // The plated obstacle already supplies the copper between the entry and exit.
++  // Split the trace here so a wire is never drawn across the layer transition.
++  const sections: SimplifiedPcbTrace["route"][] = [[]]
++  let section = sections[0]!
++  for (const point of trace.route) {
++    if (point.route_type !== "through_obstacle") {
++      section.push(point)
++      continue
++    }
++    section.push({ ...point.start, route_type: "wire", layer: point.from_layer, width: point.width })
++    section = [{ ...point.end, route_type: "wire", layer: point.to_layer, width: point.width }]
++    sections.push(section)
++  }
++  return sections.map((route, index) => toBusTrace({
++    ...trace,
++    pcb_trace_id: index === 0 ? trace.pcb_trace_id : `${trace.pcb_trace_id}:section-${index}`,
++    route,
++  }, throughViaLayers))
 +}
 +
 +export function createRoutedBusLengthSolver({
@@ -93,8 +120,8 @@ new file mode 100644
 +        referenceConnectionNames: bus.lengthMatchToConnectionNames,
 +        skewReference: "range",
 +      })),
-+      traces: (fixedTraces ?? srj.traces ?? []).map((trace) =>
-+        toBusTrace(trace, throughViaLayers),
++      traces: (fixedTraces ?? srj.traces ?? []).flatMap((trace) =>
++        getFixedBusTraceSections(trace, throughViaLayers),
 +      ),
 +    },
 +    routedTraces,
