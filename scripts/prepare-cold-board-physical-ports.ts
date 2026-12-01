@@ -5,25 +5,10 @@ import {getCopperPourConnectivity} from "../lib/copper-pour-connectivity/get-cop
 const read=p=>JSON.parse(gunzipSync(readFileSync("../"+p)).toString())
 const write=(p,j)=>writeFileSync("../"+p,gzipSync(JSON.stringify(j)))
 const fs=readdirSync("../fresh").filter(p=>/^phase-\d+-input/.test(p)).toSorted((a,b)=>+b.split("-")[1]-+a.split("-")[1])
-const board=read("fresh/"+fs[0]),raw=read("fresh/circuit.json.gz")
+const board=read("fresh/refilled-input.json.gz"),raw=read("fresh/refilled-circuit.json.gz")
 const source=read("source-ids/circuit.json.gz"),byName=new Map(raw.filter(n=>n.type==="source_net").map(n=>[n.name,n.source_net_id])),priorNames=new Map(source.filter(n=>n.type==="source_net").map(n=>[n.source_net_id,n.name]))
-const rows=read("prepared/remaining.json.gz")
-const produced=read("fresh/automatic-escapes.json.gz")
-for(const conn of board.connections){const label=raw.find(n=>n.type==="source_net"&&n.source_net_id===conn.name)?.name;rows.push({name:label,group:"Storage",conn})}
-const stack=["top","inner1","inner2","bottom"],extraEdges=[]
-for(const t of produced){
- raw.push(t);extraEdges.push([t.connection_name,t.pcb_trace_id])
- let i=0
- for(const p of t.route.filter(p=>p.route_type==="via")){
-  const pcb_via_id=t.pcb_trace_id+"-through-"+i++
-  raw.push({type:"pcb_via",pcb_via_id,x:p.x,y:p.y,layers:stack,outer_diameter:p.via_diameter,hole_diameter:p.via_hole_diameter,pcb_trace_id:t.pcb_trace_id})
-  extraEdges.push([t.connection_name,pcb_via_id])
- }
-}
-const map=getFullConnectivityMapFromCircuitJson(raw);map.addConnections(extraEdges)
-board.traces.push(...produced)
-write("fresh/augmented-circuit.json.gz",raw)
-write("fresh/extra-connectivity.json.gz",extraEdges)
+const rows=read("prepared/remaining.json.gz"),map=getFullConnectivityMapFromCircuitJson(raw)
+map.addConnections(read("fresh/extra-edges.json.gz"))
 const current=raw.map(e=>e.type==="pcb_plated_hole"&&["hole_with_polygon_pad","pill_hole_with_rect_pad","circular_hole_with_rect_pad"].includes(e.shape)?{...e,hole_offset_x:e.hole_offset_x??0,hole_offset_y:e.hole_offset_y??0}:e)
 const phys=getCopperPourConnectivity(current,map),ports=new Map(current.filter(p=>p.type==="pcb_port").map(p=>[p.pcb_port_id,p]))
 for(const r of rows){
