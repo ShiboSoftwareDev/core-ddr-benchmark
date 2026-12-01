@@ -9,7 +9,7 @@ const planeNets = Object.fromEntries(
   ]),
 )
 const hasPlane = new Set(Object.values(planeNets).flat())
-const packages = parts.filter(part => /bga/i.test(part.footprint) && part.name !== "U2")
+const packages = parts.filter(part => /bga/i.test(part.footprint))
 const drops = packages.map(part => {
   const prefix = `.${part.name} > .`
   return {
@@ -30,19 +30,19 @@ const drops = packages.map(part => {
 }).filter(part => part.traces.length)
 export const planeDropPins = new Set(drops.flatMap(part => part.traces.map(trace => trace.from)))
 const supply = nets.find(net=>net.name === "+1V5")!
-const controllerOnly = process.env.ICEPI_PHASE_ORDER === "controller-supply"
-const early = drops.map(part=>({...part,traces:part.traces.filter(trace=>trace.to==="net."+supply.selectorName && (part.name==="U1" || !controllerOnly))})).filter(p=>p.traces.length)
-const earlyTraces=new Set(early.flatMap(p=>p.traces))
-const later = drops.map(part=>({...part,traces:part.traces.filter(t=>!earlyTraces.has(t))})).filter(p=>p.traces.length)
-export const ddrPhaseIndex=early.length
-const phases=[...early.map((p,i)=>({...p,index:i,label:"DDR supply"})),...later.map((p,i)=>({...p,index:early.length+1+i,label:"supply fanout"}))]
-console.log("DECLARED_SUPPLIES",phases.map(p=>[p.name,p.label,p.traces.length,p.index]))
-export function IcePiPowerFanout() {
-  return <>{phases.map(part => <Fragment key={part.name+part.index}>
-    <autoroutingphase name={`${part.name} ${part.label}`} phaseIndex={part.index} autorouter="fanout"
-      fanoutPourNetMap={planeNets} connections={part.traces.map(trace => trace.name)} />
-    {part.traces.map(trace => <trace key={trace.from} {...trace} routingPhaseIndex={part.index} />)}
-  </Fragment>)}</>
+const supplyDrops = drops.flatMap(part=>part.traces.filter(t=>t.to==="net."+supply.selectorName))
+const cpuSupply = process.env.MEMORY_SUPPLIES === "cpu-supply" ? supplyDrops.filter(t=>t.from.startsWith(".U1 ")) : []
+const early = new Set(cpuSupply)
+export const memorySupplyTraces = supplyDrops.filter(t=>!early.has(t))
+export const memoryPlanes = planeNets
+export const ddrPhaseIndex = cpuSupply.length?1:0
+const allSupply = new Set(supplyDrops)
+const later = drops.map(p=>({...p,traces:p.traces.filter(t=>!allSupply.has(t))})).filter(p=>p.traces.length)
+const phases=[...(cpuSupply.length?[{name:"CPU memory supply",index:0,traces:cpuSupply}]:[]),...later.map((p,i)=>({name:p.name+" supply fanout",index:ddrPhaseIndex+1+i,traces:p.traces}))]
+export const firstSignalPhaseIndex=ddrPhaseIndex+1+later.length
+export function IcePiPowerFanout(){
+ return <>{phases.map(p=><Fragment key={p.index}>
+  <autoroutingphase name={p.name} phaseIndex={p.index} autorouter="fanout" fanoutPourNetMap={planeNets} connections={p.traces.map(t=>t.name)} />
+  {p.traces.map(t=><trace key={t.name} {...t} routingPhaseIndex={p.index}/>)}
+ </Fragment>)}{memorySupplyTraces.map(t=><trace key={t.name} {...t} routingPhaseIndex={ddrPhaseIndex}/>)}</>
 }
-
-export const firstSignalPhaseIndex = Math.max(ddrPhaseIndex,...phases.map(p=>p.index))+1

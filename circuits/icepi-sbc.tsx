@@ -21,7 +21,7 @@ function getInterface(n) {
 }
 const order=process.env.ICEPI_IO_ORDER==="processor-first"
  ? ["SD and eMMC","HDMI","GPIO","Wireless","Control signals","USB","Ethernet","Oscillators","Audio","Peripheral signals"]
- : ["Peripheral signals","Oscillators","Audio","Ethernet","USB","Wireless","HDMI","GPIO","SD and eMMC","Control signals"]
+ : ["SD and eMMC","Peripheral signals","Oscillators","Audio","Ethernet","USB","Wireless","HDMI","GPIO","Control signals"]
 const phases=order.map(name=>({name,nets:signalNets.filter(n=>getInterface(n)===name)})).filter(p=>p.nets.length)
 const phaseByNet=new Map(phases.flatMap((p,i)=>p.nets.map(n=>[n.name,firstSignalPhaseIndex+i] as const)))
 

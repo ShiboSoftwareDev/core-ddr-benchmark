@@ -1,3 +1,4 @@
+import {memorySupplyTraces,memoryPlanes} from "./icepi-power-fanout"
 import { Fragment } from "react"
 import { getDdrNetEndpoints } from "./ddr-signals"
 import { getIcePiDdrBuses, getIcePiTraceName } from "./get-icepi-ddr-buses"
@@ -7,8 +8,8 @@ import type { DdrSource } from "./native-ddr-board"
  * so the clock termination remains connected and outside the timed path. */
 export function IcePiDdrRouting({ source, phaseIndex = 0 }: { source: DdrSource; phaseIndex?: number }) {
   return <>
-    <autoroutingphase name="DDR" phaseIndex={phaseIndex} autorouter="auto_local"
-      connections={source.traces.flatMap((trace) => trace.path)} />
+    <autoroutingphase name="DDR" phaseIndex={phaseIndex} autorouter="fanout" fanoutPourNetMap={memoryPlanes}
+      connections={[...source.traces.flatMap((trace) => trace.path),...memorySupplyTraces.map(t=>t.name)]} />
     {source.traces.map((trace) => {
       const terminals = getDdrNetEndpoints(source, trace)
       const branches = trace.path.filter((pin) => !terminals.includes(pin))
