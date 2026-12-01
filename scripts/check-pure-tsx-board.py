@@ -23,10 +23,14 @@ bare_board, removed = track_record.subn("", pcb_path.read_text())
 assert removed == original_track_count and removed > 0, (removed, original_track_count)
 pcb_path.write_text(bare_board)
 board = pcb.LoadBoard(str(pcb_path))
+removed_graphics = []
 for graphic in list(board.GetDrawings()):
     if graphic.IsOnCopperLayer() and graphic.GetNetname():
+        removed_graphics.append(graphic.GetNetname())
         board.Remove(graphic)
-assert not list(board.GetTracks()) and not any(g.IsOnCopperLayer() and g.GetNetname() for g in board.GetDrawings())
+assert sorted(removed_graphics) == ["Net-(J7-In)", "Net-(U24-WL_BT_ANT)"]
+assert track_record.search(bare_board) is None and not any(g.IsOnCopperLayer() and g.GetNetname() for g in board.GetDrawings())
+print("SOURCE_INTERCONNECT_REMOVED",json.dumps({"routedPrimitives":removed,"copperDrawingNets":removed_graphics}))
 center = board.GetBoardEdgesBoundingBox().Centre()
 layers = {"top": pcb.F_Cu, "inner1": pcb.In1_Cu, "inner2": pcb.In2_Cu, "bottom": pcb.B_Cu}
 circuit = read_gzip("fresh/circuit.json.gz")

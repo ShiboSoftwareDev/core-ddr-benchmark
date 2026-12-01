@@ -1,4 +1,4 @@
-name: Place both supply fields around a single independent DDR plan and match from that plan
+name: Cold-route all RAM supplies, timed memory signals, terminations and ordinary interfaces
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,65 +6,59 @@ permissions:
   contents: read
   actions: read
 jobs:
-  routing:
-    runs-on: ubuntu-latest
-    timeout-minutes: 85
+  cold:
     strategy:
       fail-fast: false
       matrix:
-        ranking: [contacts, beam]
+        order: [peripherals-first]
     env:
-      RANKING: ${{ matrix.ranking }}
+      MEMORY_SUPPLIES: cpu-supply
+      ICEPI_IO_ORDER: ${{ matrix.order }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 185
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/checkout@v4
         with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
+        with:
+          bun-version: 1.4.2
       - uses: actions/download-artifact@v4
         with:
-          name: fresh-dedicated-ddr-supply
-          run-id: 46622052070
+          name: router-with-occupied-via-replanning
+          run-id: 46652207268
           github-token: ${{ github.token }}
-          path: fresh
+          path: packages
       - uses: actions/download-artifact@v4
         with:
-          name: bus-repair-finite-search
-          run-id: 46622271770
+          name: core-completed-timing-and-ownership
+          run-id: 46653731680
           github-token: ${{ github.token }}
-          path: matched
-      - uses: actions/download-artifact@v4
-        with:
-          name: native-matcher-controller-supply
-          run-id: 46636077651
-          github-token: ${{ github.token }}
-          path: capture
-      - working-directory: fanout
-        run: bun install --frozen-lockfile
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - run: bun scripts/plan-both-supply-fields.ts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: plated-both-supply-input-${{ matrix.ranking }}
-          path: plane-options
-      - run: timeout 71m bun scripts/fit-both-supply-fields.ts
+          path: core-package
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 170m bun scripts/inspect-icepi-sdk-routing.tsx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: plated-both-supply-output-${{ matrix.ranking }}
-          path: measured
+          name: cold-native-ground-and-memory-${{ matrix.order }}
+          path: routing-results
   cold-audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 18

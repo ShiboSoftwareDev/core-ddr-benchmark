@@ -14,7 +14,7 @@ const drops = packages.map(part => {
   const prefix = `.${part.name} > .`
   return {
     name: part.name,
-    traces: nets.filter(net => hasPlane.has(net.selectorName) && net.name !== "GND").flatMap(net =>
+    traces: nets.filter(net => hasPlane.has(net.selectorName)).flatMap(net =>
       net.pins.filter(pin => {
         if (!pin.startsWith(prefix)) return false
         const pad = part.pads.find(pad => pad.pin === pin.slice(prefix.length))
@@ -37,7 +37,8 @@ export const memorySupplyTraces = supplyDrops.filter(t=>!early.has(t))
 export const memoryPlanes = planeNets
 export const ddrPhaseIndex = cpuSupply.length?1:0
 const allSupply = new Set(supplyDrops)
-const later = drops.map(p=>({...p,traces:p.traces.filter(t=>!allSupply.has(t))})).filter(p=>p.traces.length)
+const ground = "net."+nets.find(n=>n.name==="GND")!.selectorName
+const later = [false,true].flatMap(isGround=>drops.map(p=>({...p,name:p.name+(isGround?" ground":" supply"),traces:p.traces.filter(t=>!allSupply.has(t)&&(t.to===ground)===isGround)})).filter(p=>p.traces.length))
 const phases=[...(cpuSupply.length?[{name:"CPU memory supply",index:0,traces:cpuSupply}]:[]),...later.map((p,i)=>({name:p.name+" supply fanout",index:ddrPhaseIndex+1+i,traces:p.traces}))]
 export const firstSignalPhaseIndex=ddrPhaseIndex+1+later.length
 export function IcePiPowerFanout(){
