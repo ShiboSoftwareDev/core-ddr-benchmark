@@ -1,4 +1,4 @@
-name: Route the complete TSX with occupied-via replanning and validate the ordinary phases
+name: Trace detailed copper changes and check the geometry of failed local routes
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,9 +6,17 @@ permissions:
   contents: read
   actions: read
 jobs:
-  build:
+  route:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 56
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [standard, shared]
+        board: [processor-first, peripherals-first, storage]
+    env:
+      MODE: ${{ matrix.mode }}
+      BOARD: ${{ matrix.board }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -18,139 +26,68 @@ jobs:
           ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
           path: autorouter
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - uses: actions/download-artifact@v4
         with:
-          bun-version: 1.4.2
-      - name: Apply the named-path integration to current main
-        working-directory: autorouter
-        run: git apply --check ../scripts/icepi-router-integration.patch && git apply ../scripts/icepi-router-integration.patch
-      - name: Build the terminal-matched candidate solver
+          name: ${{ matrix.board == 'storage' && 'cold-whole-board-memory-and-io-cpu-supply' || format('native-io-with-controller-and-ddr-{0}', matrix.board) }}
+          run-id: ${{ matrix.board == 'storage' && 46646497447 || 46643141978 }}
+          github-token: ${{ github.token }}
+          path: fresh
+      - working-directory: autorouter
         run: |
-          cp scripts/select-length-matched-routes.ts bus-solver/lib/routed-bus-lengths/
-          python scripts/install-fresh-matched-bus.py
-          cd bus-solver
           bun install --frozen-lockfile
-          bun run typecheck
-          bun test tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
-          bun run build
-          mkdir -p ../packages
-          npm pack --pack-destination ../packages --silent
-      - name: Build the autorouter with the tested solver
-        working-directory: autorouter
-        run: |
+          cp ../scripts/route-with-completed-timing.ts scripts/
           git apply ../scripts/icepi-actual-drill-center.patch
           python3 ../scripts/replan-around-occupied-drills.py
-          node --input-type=module <<'JS'
-          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
-          const manifest = JSON.parse(readFileSync("package.json", "utf8"))
-          const tarball = readdirSync("../packages").find((name) => name.startsWith("tscircuit-bus-lanes-solver-"))
-          manifest.devDependencies["@tscircuit/bus-lanes-solver"] = "file:../packages/" + tarball
-          writeFileSync("package.json", JSON.stringify(manifest))
-          JS
-          bun install
-          bun test tests/repro/pipeline9-explicit-width-terminal-pairs.test.ts tests/solvers/explicit-width-path-cycle.test.ts tests/solvers/partial-path-bus-width.test.ts tests/features/pipeline9-joint-drc-repair-stages.test.ts tests/features/pipeline9-repair-result-selection.test.ts
-          bun run build
-          mkdir -p ../latest
-          npm pack --pack-destination ../latest --silent
-      - uses: actions/upload-artifact@v4
-        with:
-          name: router-with-occupied-via-replanning
-          path: latest/*.tgz
-  cold:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        order: [processor-first, peripherals-first]
-    env:
-      MEMORY_SUPPLIES: cpu-supply
-      ICEPI_IO_ORDER: ${{ matrix.order }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 185
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-      - uses: actions/download-artifact@v4
-        with:
-          name: router-with-occupied-via-replanning
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: core-joined-memory-phase
-          run-id: 46646497447
-          github-token: ${{ github.token }}
-          path: core-package
-      - name: Install the SDK with the integration build
-        run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=30s 170m bun scripts/inspect-icepi-sdk-routing.tsx
+          timeout 42m bun scripts/route-with-completed-timing.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cold-complete-io-via-replanning-${{ matrix.order }}
-          path: routing-results
-
-  physical:
+          name: completed-timing-and-${{ matrix.board }}-${{ matrix.mode }}
+          path: result
+          if-no-files-found: ignore
+      - run: python scripts/merge-normal-router-phase-for-kicad.py
+      - run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
+          mkdir -p native
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+          /usr/bin/python3 scripts/verify-generated-icepi-ddr.py
+          /usr/bin/python3 scripts/compare-icepi-native-lengths.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: physical-completed-timing-and-${{ matrix.board }}-${{ matrix.mode }}
+          path: native
+          if-no-files-found: ignore
+  access:
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        sample: [storage, processor-first, peripherals-first]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+        sample: [storage]
+    env:
+      SAMPLE: ${{ matrix.sample }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
+        with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ matrix.sample == 'storage' && 'cold-whole-board-memory-and-io-cpu-supply' || format('native-io-with-controller-and-ddr-{0}', matrix.sample) }}
+          name: ${{ matrix.sample == 'storage' && 'cold-whole-board-memory-and-io-cpu-supply' || matrix.sample == 'hdmi' && 'native-io-with-controller-and-ddr-processor-first' || 'native-io-with-controller-and-ddr-peripherals-first' }}
           run-id: ${{ matrix.sample == 'storage' && 46646497447 || 46643141978 }}
           github-token: ${{ github.token }}
           path: fresh
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ format('reserved-vias-{0}-{1}', matrix.sample, matrix.sample == 'storage' && 'all-vias' || 'shared-via') }}
-          run-id: 46651082277
+          name: ordinary-astar-${{ matrix.sample }}-repair
+          run-id: 46650003558
           github-token: ${{ github.token }}
-          path: result
-      - name: Use the finished native phase outputs
-        run: python scripts/merge-normal-router-phase-for-kicad.py
-      - name: Install KiCad 9 and fetch the source board and project
-        run: |
+          path: search
+      - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get install --no-install-recommends -y kicad
-          kicad-cli version
-          mkdir -p native
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-      - run: /usr/bin/python3 scripts/verify-generated-icepi-ddr.py
-      - run: /usr/bin/python3 scripts/compare-icepi-native-lengths.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: kicad-after-occupied-via-routing-${{ matrix.sample }}
-          path: native
+          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad python3-shapely
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native.kicad_pcb
+          /usr/bin/python3 scripts/compare-terminal-escape-area.py
