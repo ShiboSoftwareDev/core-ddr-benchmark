@@ -27,22 +27,6 @@ const unsafe=new Set(requestedTrunks.filter(t=>baseCopper.hasConflict(t,prior)||
 const trunks=requestedTrunks.filter(t=>!unsafe.has(t.connection_name))
 console.log("PRESERVED_STORAGE_CHECK",JSON.stringify({candidates:requestedTrunks.length,safe:trunks.length,lost:[...unsafe].map(n=>labels.get(n))}))
 const originals=new Set(board.traces.flatMap(t=>[coords(t.route[0]),coords(t.route.at(-1))]))
-function reachableCells(mask, grid, owner, layers){
- const area=grid.layerSize,cols=grid.columns,rows=grid.rows
- const seen=new Uint8Array(area*grid.layerCount),queue=new Int32Array(area)
- for(const z of layers){
-   const base=z*area;let head=0,tail=0
-   const add=i=>{if(!seen[base+i]&&(mask[base+i]===0||mask[base+i]===owner)){seen[base+i]=1;queue[tail++]=i}}
-   for(let x=0;x<cols;x++){add(x);add(area-cols+x)}
-   for(let y=1;y<rows-1;y++){add(y*cols);add((y+1)*cols-1)}
-   while(head<tail){const i=queue[head++],x=i%cols,y=Math.floor(i/cols)
-     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
-       if((dx||dy)&&x+dx>=0&&x+dx<cols&&y+dy>=0&&y+dy<rows)add(i+dy*cols+dx)
-     }
-   }
- }
- return seen
-}
 const generated=[],stack=["top","inner1","inner2","bottom"],reports=[]
 for(const part of layout.parts.filter(p=>/bga/i.test(p.footprint))){
  const partId=[...physical].find(([id,source])=>partName.get(source)===part.name)?.[0]
@@ -62,24 +46,16 @@ for(const part of layout.parts.filter(p=>/bga/i.test(p.footprint))){
  for(const t of [...prior,...generated])copper.markRoute(t.route,owner.get(t.connection_name)??-1)
  const terminals=cons.flatMap((c,i)=>c.pointsToConnect.map(p=>({connection:c,point:p,owner:i+1,width:grid.widthByConnectionName.get(c.name),cell:grid.getCell(p,p.layer==="bottom"?3:0),terminalId:p.pcb_port_id})))
  const options=terminals.map(t=>({t,...findTerminalEscape({terminal:t,countSites:true},copper)})).sort((a,b)=>a.count-b.count||b.distance-a.distance||a.t.terminalId.localeCompare(b.t.terminalId))
- const escaped=[],blocked=[],invalid=[],surface=[],sealed=[]
+ const escaped=[],blocked=[],invalid=[]
  for(const o of options){
    const t=o.t,owned=[...prior,...generated],state={...board,buses:[],connections:[t.connection],traces:owned}
    const checked=new RoutedBusCopper(state,owned),tested=[],reserved=[]
    let best
-   const z=t.point.layer==="bottom"?3:0
-   const validateEscape=process.env.INITIAL!=="plane-ports"
-   const reachable=validateEscape?reachableCells(copper.wires.get(t.width),grid,t.owner,[0,1,2,3]):undefined
-   if(process.env.INITIAL==="surface-access" && reachable[t.cell]){surface.push(t.terminalId);continue}
    while(reserved.length<128){
      const found=findTerminalEscape({terminal:t,countSites:false},copper)
      if(!found.escape)break
      const site=found.escape.viaSite
      reserved.push(site);copper.viaKeepout[site]=1
-     if(reachable && ![0,1,2,3].some(layer=>layer!==z && reachable[layer*grid.layerSize+site])){
-        sealed.push(t.terminalId)
-        continue
-     }
      const rawRoute=getReservedEscapeRoute({...t,...found.escape},copper)
      if(rawRoute[1]?.route_type==="wire" && rawRoute[0].layer===rawRoute[1].layer && Math.hypot(rawRoute[0].x-rawRoute[1].x,rawRoute[0].y-rawRoute[1].y)<1e-9)rawRoute.splice(1,1)
      const route=rawRoute.map(p=>p.route_type==="via"?{...p,layers:stack}:p)
@@ -107,7 +83,7 @@ for(const part of layout.parts.filter(p=>/bga/i.test(p.footprint))){
    for(const id of best.affected)displaced.add(id)
    copper.markRoute(trace.route,t.owner);generated.push(trace);escaped.push(t.terminalId)
  }
- const record={part:part.name,pitch,pads:terminals.length,clearInitially:options.filter(o=>o.count).length,escaped:escaped.length,surface:surface.length,rejectedSealedViaSites:sealed.length,blocked,invalid}
+ const record={part:part.name,pitch,pads:terminals.length,clearInitially:options.filter(o=>o.count).length,escaped:escaped.length,blocked,invalid}
  reports.push(record);console.log("EARLY_NATIVE_BGA_EXITS",JSON.stringify(record))
 }
 const reusable=process.env.INITIAL==="signals"?[]:trunks.filter(t=>!displaced.has(t.connection_name))

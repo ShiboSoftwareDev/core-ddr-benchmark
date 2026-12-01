@@ -42,7 +42,7 @@ for(const row of rows.toSorted((a,b)=>a.conn.pointsToConnect.length-b.conn.point
  const regionPours=pours.filter(p=>p.source.source_net_id===net&&p.root!==undefined)
  const points=row.conn.pointsToConnect.map(p=>({...p,root:geo.physicalRoots.get(p.pcb_port_id)??p.pcb_port_id}))
  const active=new Set(points.map(p=>p.root))
- const regions=regionPours
+ const regions=regionPours.filter(p=>active.has(p.root))
  const parents=new Map();const get=x=>{let k=x;while(parents.has(k))k=parents.get(k);return k}
  const choices=new Map()
  function propose(a,b,cost,make){
@@ -132,44 +132,6 @@ for(const row of rows.toSorted((a,b)=>a.conn.pointsToConnect.length-b.conn.point
  for(const v of circuit.filter(e=>e.type==="pcb_via"&&id(e.pcb_via_id)===owner)){
   const root=geo.physicalRoots.get(v.pcb_via_id)
   if(root!==undefined && active.has(root))extra.push({x:v.x,y:v.y,layers:v.layers,root:get(root)})
- }
- if(process.env.INITIAL==="plane-ports"){
-  const potential=new Map()
-  const attached=new Set(points.map(p=>get(p.root)))
-  const origins=points.filter(p=>attached.has(get(p.root)))
-  for(const from of origins){
-   const fp=new Point(from.x,from.y)
-   const best=new Map()
-   for(const target of regions){
-    const dest=get(target.root)
-    if(dest===get(from.root))continue
-    const box=target.poly.box
-    if(Math.hypot(Math.max(box.xmin-from.x,0,from.x-box.xmax),Math.max(box.ymin-from.y,0,from.y-box.ymax))>18)continue
-    let near=fp
-    if(!target.poly.contains(fp)){
-      try{const d=fp.distanceTo(target.poly);near=d[1].end}catch{continue}
-    }
-    let anchor
-    for(const radius of [0,.16,.32,.64,1.28]){
-      for(let i=0;i<(radius?16:1);i++){
-        const x=near.x+radius*Math.cos(i*Math.PI/8),y=near.y+radius*Math.sin(i*Math.PI/8),inset=Math.max(.15,width*.6)
-        if(![[0,0],[inset,0],[-inset,0],[0,inset],[0,-inset]].every(([dx,dy])=>target.poly.contains(new Point(x+dx,y+dy))))continue
-        if(!scenes.get(target.source.layer).visible({x,y},{x,y}))continue
-        anchor={x,y,layer:target.source.layer,root:dest};break
-      }
-      if(anchor)break
-    }
-    if(!anchor)continue
-    const k=dest+"/"+anchor.layer,dist=distance(from,anchor)
-    if(dist<(best.get(k)?.d??Infinity))best.set(k,{p:anchor,d:dist})
-   }
-   for(const {p} of [...best.values()].sort((a,b)=>a.d-b.d).slice(0,3)){
-    const k=p.x.toFixed(3)+"/"+p.y.toFixed(3)+"/"+p.layer+"/"+p.root
-    potential.set(k,p)
-   }
-  }
-  extra.push(...potential.values())
-  console.log("PLANE_CONTACT_PORTS",row.name,potential.size)
  }
  remainingRails.push({conn:row.conn,name:row.name,anchors:[...points.map(p=>({...p,root:get(p.root)})),...extra]})
  const end=new Set(points.map(p=>get(p.root)))
