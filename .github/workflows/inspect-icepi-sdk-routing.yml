@@ -1,81 +1,43 @@
-name: Inspect full iCE/Pi routing
-
+name: Inspect the captured iCE/Pi length-matching failure
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
-  workflow_dispatch:
-
 permissions:
   contents: read
-
+  actions: read
 jobs:
-  route:
-    name: Route with ${{ matrix.router }}
+  measure:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        router: [published-sdk, integrated-stack]
+        variant: [control, earlier-physical-checks, nominal-before-search]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/bus-lanes-solver
+          ref: b500ce08de0fbdfe2cbe426f911818f06c57ff53
+          path: bus-solver
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2
-      - name: Install the selected routing packages
-        env:
-          ROUTER_BUILD: ${{ matrix.router }}
-        run: |
-          node --input-type=module <<'JS'
-          import { writeFileSync } from "node:fs"
-          const overrides = {}
-          if (process.env.ROUTER_BUILD === "integrated-stack") {
-            overrides["@tscircuit/capacity-autorouter"] = "https://npm-releases.tscircuit.com/npm-tarballs/45718138507-1/tscircuit-capacity-autorouter-0.0.1164.tgz"
-            overrides["@tscircuit/core"] = "https://pkg.pr.new/tscircuit/core/@tscircuit/core@443ad12"
-          }
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-routing-benchmark",
-            private: true,
-            type: "module",
-            dependencies: { tscircuit: "0.0.3305", react: "19.1.0" },
-            overrides,
-          }))
-          JS
-          bun install
-      - name: Record the packages resolved from the SDK and Core
-        run: |
-          mkdir -p routing-results
-          node --experimental-import-meta-resolve --input-type=module <<'JS'
-          import { readFileSync, existsSync, writeFileSync } from "node:fs"
-          import { fileURLToPath, pathToFileURL } from "node:url"
-          import { dirname, join } from "node:path"
-          function resolvePackage(packageName, parentUrl) {
-            const entrypoint = fileURLToPath(import.meta.resolve(packageName, parentUrl))
-            let directory = dirname(entrypoint)
-            while (directory !== dirname(directory)) {
-              const manifest = join(directory, "package.json")
-              if (existsSync(manifest)) {
-                const source = JSON.parse(readFileSync(manifest, "utf8"))
-                if (source.name === packageName) return { entrypoint, version: source.version }
-              }
-              directory = dirname(directory)
-            }
-            throw new Error("Missing package manifest for " + packageName)
-          }
-          const sdk = resolvePackage("tscircuit", import.meta.url)
-          const core = resolvePackage("@tscircuit/core", pathToFileURL(sdk.entrypoint).href)
-          const coreUrl = pathToFileURL(core.entrypoint).href
-          const packages = { sdk, core, autorouter: resolvePackage("@tscircuit/capacity-autorouter", coreUrl) }
-          console.log(packages)
-          writeFileSync("routing-results/packages.json", JSON.stringify(packages, null, 2))
-          JS
-      - name: Render the full board and capture its routing phases
-        run: bun scripts/inspect-icepi-sdk-routing.tsx
-      - name: Retain the inputs, outputs and phase events
-        if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: icepi-${{ matrix.router }}
-          path: routing-results/
+          name: icepi-integrated-stack
+          run-id: 46598711589
+          github-token: ${{ github.token }}
+          path: captured
+      - run: bun install --frozen-lockfile
+        working-directory: bus-solver
+      - run: bun scripts/inspect-icepi-captured-matcher.ts ${{ matrix.variant }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: length-audit-${{ matrix.variant }}
+          path: |
+            length-audit.json
+            matched-traces.json.gz
