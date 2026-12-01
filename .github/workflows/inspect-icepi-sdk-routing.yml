@@ -1,4 +1,4 @@
-name: Preserve source trace identity for copper crossing the processor handoff
+name: Measure the continuous copper and drill space reachable from the memory supply pads
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,44 +6,25 @@ permissions:
   contents: read
   actions: read
 jobs:
-  processor:
+  accessible:
     runs-on: ubuntu-latest
-    timeout-minutes: 56
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [native, source-trace]
-    env:
-      MODE: ${{ matrix.mode }}
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
-          path: autorouter
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: fresh-interface-groups
-          run-id: 46622052070
+          name: fresh-full-board-ddr-first
+          run-id: 46610129023
           github-token: ${{ github.token }}
           path: fresh
-      - working-directory: autorouter
-        run: |
-          bun install --frozen-lockfile
-          git apply ../scripts/icepi-preload-via.patch
-          cp ../scripts/check-icepi-processor-ports.ts scripts/
-          if [ "$MODE" = source-trace ]; then
-            python3 ../scripts/keep-saved-copper-identity.py
-          fi
-          timeout 48m bun scripts/check-icepi-processor-ports.ts
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/geometry"
+          "$RUNNER_TEMP/geometry/bin/pip" -q install shapely==2.1.2
+          "$RUNNER_TEMP/geometry/bin/python" scripts/measure-icepi-pad-access.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: source-trace-owner-${{ matrix.mode }}
-          path: calculated
+          name: reachable-ddr-supply-copper
+          path: area
           if-no-files-found: ignore
