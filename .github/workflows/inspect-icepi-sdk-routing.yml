@@ -1,4 +1,4 @@
-name: Reroute the untimed clock termination around the actual RAM plane via
+name: Verify all CPU and RAM supply escapes with the independently routed clock termination
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,44 +6,38 @@ permissions:
   contents: read
   actions: read
 jobs:
-  routing:
-    runs-on: ubuntu-latest
+  verify:
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        method: [native, carrier]
-    env:
-      METHOD: ${{ matrix.method }}
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@v4
         with:
-          name: ddr-with-ram-supply-matched-only
-          run-id: 46641278210
+          name: fresh-full-board
+          run-id: 46605127554
+          github-token: ${{ github.token }}
+          path: fresh
+      - uses: actions/download-artifact@v4
+        with:
+          name: timed-ddr-and-reconnected-clock-carrier
+          run-id: 46645987040
           github-token: ${{ github.token }}
           path: matched
-      - uses: actions/download-artifact@v4
-        with:
-          name: latest-tested-router
-          run-id: 46616321426
-          github-token: ${{ github.token }}
-          path: packages
-      - run: npm install --no-audit --no-fund --no-save ./packages/tscircuit-capacity-autorouter-*.tgz
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - run: timeout 19m bun scripts/route-clock-termination.ts
+      - name: Materialize the matched, native geometry and all fixed supply escapes
+        run: python scripts/prepare-matched-kicad-audit.py
+      - name: Install KiCad 9 and fetch the source board and project
+        run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get install --no-install-recommends -y kicad
+          kicad-cli version
+          mkdir -p native
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+      - run: /usr/bin/python3 scripts/verify-generated-icepi-ddr.py
+      - run: /usr/bin/python3 scripts/compare-icepi-native-lengths.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: timed-ddr-and-reconnected-clock-${{ matrix.method }}
-          path: measured
+          name: verified-all-memory-and-termination
+          path: native
