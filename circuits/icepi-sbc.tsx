@@ -1,5 +1,5 @@
 import { IcePiDdrRouting } from "./icepi-ddr-routing"
-import { IcePiBgaFanout, IcePiStorageConnections, claimedPins } from "./icepi-bga-fanout"
+import { IcePiBgaFanout, IcePiFanoutBuses, IcePiStorageConnections, claimedPins } from "./icepi-bga-fanout"
 import { icePiDdrSource, icePiSbcLayout } from "./icepi-sbc-source"
 
 const ddrNetNames = new Set(
@@ -38,6 +38,7 @@ export function IcePiSbc() {
       ))}
       <IcePiDdrRouting source={icePiDdrSource} />
       <IcePiStorageConnections />
+      <IcePiFanoutBuses />
       {nets
         .filter((net) => !ddrNetNames.has(net.name))
         .map((net) => (

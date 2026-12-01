@@ -1,11 +1,21 @@
 import { isPointInsidePolygon } from "@tscircuit/math-utils"
+import { getIcePiTraceName } from "./get-icepi-ddr-buses"
+import { getDdrSkewGroups } from "./ddr-signals"
 import { IcePiSbcPart } from "./icepi-sbc-part"
-import { icePiSbcLayout, type IcePiFootprint } from "./icepi-sbc-source"
+import { icePiSbcLayout, icePiDdrSource, type IcePiFootprint } from "./icepi-sbc-source"
 
 const { parts, nets, pours } = icePiSbcLayout
+const memoryAndStorage = false
 const mode = process.env.ICEPI_FANOUT
-const memoryAndStorage = mode !== "integrated-lanes"
-const isWrapped = (part: IcePiFootprint) => mode !== "integrated-lanes" && (part.name === "U1" || part.name === "U2")
+const traces = new Map(icePiDdrSource.traces.map(t => [t.nativeNet, getIcePiTraceName(t.name)]))
+const regions = mode === "bank-facing" ? getDdrSkewGroups(icePiDdrSource)
+  .filter(g => !g.name.includes("DQS"))
+  .map((g,i) => ({name:"DDR fanout "+i, connections:g.signals.map(s=>traces.get(s.name)!)})) :
+  [...traces.values()].map((connection,i)=>({name:"DDR fanout "+i, connections:[connection]}))
+export function IcePiFanoutBuses(){
+  return <>{regions.map(b => <bus key={b.name} name={b.name} connections={b.connections} />)}</>
+}
+const isWrapped = (part: IcePiFootprint) => part.name === "U1" || part.name === "U2"
 const planeNets = Object.fromEntries((["inner1","inner2"] as const).map(layer => [
   layer, [...new Set(pours.filter(p => p.layer === layer).map(p => p.selectorName))],
 ]))
@@ -36,8 +46,9 @@ export function IcePiBgaFanout({part}: {part: IcePiFootprint}) {
     return Math.max(...pads.map(p=>p[axis]+radius(p)))-Math.min(...pads.map(p=>p[axis]-radius(p)))
   }
   return <fanout name={part.name + "_fanout"} pcbX={part.x} pcbY={part.y}
-    width={extent("x") + 4.8} height={extent("y") + 4.8} autorouter={mode === "boundary-and-lanes" ? "fanout" : "dogbone"}
-    fanoutPourNetMap={planeNets} fanoutRoutingLayers={mode === "boundary-and-lanes" ? ["top","inner1","inner2","bottom"] : ["bottom"]}>
+    width={extent("x") + 4.8} height={extent("y") + 4.8} autorouter="fanout"
+    busFanoutDirections={mode === "destination" ? undefined : Object.fromEntries(regions.map(b => [b.name,part.name === "U1" ? "topside_center" : "bottomside_center"]))}
+    fanoutPourNetMap={planeNets} fanoutRoutingLayers={["top","inner1","inner2","bottom"]}>
     <IcePiSbcPart part={{...part, x:0, y:0}}/>
     {drops.filter(t => t.part === part.name).map(t => <trace key={t.from} from={t.from} to={t.to}/>)}
   </fanout>

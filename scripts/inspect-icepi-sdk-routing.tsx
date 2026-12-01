@@ -84,7 +84,7 @@ writeFileSync(`${outputDirectory}/summary.json`, JSON.stringify(summary, null, 2
 writeFileSync(`${outputDirectory}/events.json`, JSON.stringify(events, null, 2))
 console.log(JSON.stringify(summary, null, 2))
 if (
-  summary.footprints !== 280 || summary.nets !== 247 || summary.buses !== 18 ||
+  summary.footprints !== 280 || summary.nets !== 247 || summary.buses < 18 ||
   initialCopper?.traces !== 0 || initialCopper?.vias !== 0 || initialCopper?.srjTraces !== 0
 ) {
   throw new Error("The cold run did not start from the full iCE/Pi placement and empty copper.")

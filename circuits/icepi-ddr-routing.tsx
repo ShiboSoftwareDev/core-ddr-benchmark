@@ -7,7 +7,7 @@ import type { DdrSource } from "./native-ddr-board"
  * so the clock termination remains connected and outside the timed path. */
 export function IcePiDdrRouting({ source, phaseIndex = 0 }: { source: DdrSource; phaseIndex?: number }) {
   return <>
-    <autoroutingphase name="DDR" phaseIndex={phaseIndex} autorouter={process.env.ICEPI_FANOUT === "auto-dogbones" ? "auto_local" : "bus_lanes"}
+    <autoroutingphase name="DDR" phaseIndex={phaseIndex} autorouter="auto_local"
       connections={source.traces.flatMap((trace) => trace.path)} />
     {source.traces.map((trace) => {
       const terminals = getDdrNetEndpoints(source, trace)
