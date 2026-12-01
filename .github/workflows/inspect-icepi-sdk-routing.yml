@@ -1,4 +1,4 @@
-name: Identify exactly what blocks the remaining BGA pad exits
+name: Cold-route the source ground plane and compare the original DDR signal layers
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,66 +6,105 @@ permissions:
   contents: read
   actions: read
 jobs:
-  prepare:
+  cold:
     strategy:
       fail-fast: false
       matrix:
-        schedule: [local,package-edge]
+        layers: [source-plane, source-plane-and-signal-layers]
     env:
-      INITIAL: ${{ matrix.schedule }}
+      MEMORY_SUPPLIES: cpu-supply
+      ICEPI_IO_ORDER: peripherals-first
+    runs-on: ubuntu-latest
+    timeout-minutes: 185
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: router-with-ordinary-gap-clearance
+          run-id: 46678349699
+          github-token: ${{ github.token }}
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: current-core-with-physical-ddr-lengths
+          run-id: 46683092129
+          github-token: ${{ github.token }}
+          path: core-package
+      - uses: actions/checkout@v4
+        with:
+          ref: 00d1c1497e3513ce8e51d52779985dc9e4e70859
+          path: source-board
+          persist-credentials: false
+      - name: Use the complete source placement and normal TSX entry point
+        run: |
+          cp source-board/circuits/icepi-{sbc,ddr-routing,power-fanout}.tsx circuits/
+          cp source-board/scripts/inspect-icepi-sdk-routing.tsx scripts/
+          sed -i '/^          layer={pour.layer}$/a\          unbroken={pour.layer === "inner1" \&\& pour.selectorName === "GND"}' circuits/icepi-sbc.tsx
+          if [ "${{ matrix.layers }}" = source-plane-and-signal-layers ]; then sed -i 's/pcbAllowedLayers={source.signalLayers}/pcbAllowedLayers={["top", "bottom"]}/' circuits/icepi-ddr-routing.tsx; fi
+          rg 'unbroken|pcbAllowedLayers' circuits/icepi-*.tsx
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 170m bun scripts/inspect-icepi-sdk-routing.tsx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cold-sdk-plane-boundaries-${{ matrix.layers }}
+          path: routing-results
+  validate:
+    needs: cold
+    strategy:
+      fail-fast: false
+      matrix:
+        layers: [source-plane, source-plane-and-signal-layers]
+    if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/checks
-          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
-          path: checks
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bga-escape-routing-solver
-          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
-          path: bga
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
-        with:
-          name: cold-protected-memory-io-peripherals-first
-          run-id: 46653731680
-          github-token: ${{ github.token }}
-          path: fresh
-      - uses: actions/download-artifact@v4
-        with:
-          name: prepared-current-ordinary-and-planes
-          run-id: 46654111675
-          github-token: ${{ github.token }}
-          path: prepared
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - working-directory: checks
-        run: bun install --frozen-lockfile
-      - working-directory: bga
-        run: bun install --frozen-lockfile
-      - uses: actions/download-artifact@v4
-        with:
-          name: routed-ddr-after-copper-contacts-nominal-contact
-          run-id: 46681425750
-          github-token: ${{ github.token }}
-          path: height
+        with: {name: 'cold-sdk-plane-boundaries-${{ matrix.layers }}', path: fresh}
       - run: |
-          if [ "${{ matrix.schedule }}" = package-edge ]; then sed -i 's/const maxSteps = 3 \* cellsPerBallPitch/const maxSteps = Math.max(grid.columns, grid.rows)/' bga/lib/bga-escape-routing/findTerminalEscape.ts; fi
-          bun scripts/audit-terminal-trace-width.ts
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
+          mkdir -p native
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+          python3 scripts/prepare-produced-copper.py
+          /usr/bin/python3 scripts/check-pure-tsx-board.py
+          /usr/bin/python3 scripts/measure-native-project-ddr.py
       - uses: actions/upload-artifact@v4
-        with:
-          name: audited-bga-pad-access-${{ matrix.schedule }}
-          path: access.json
+        if: always()
+        with: {name: 'native-cold-board-original-signal-layer-${{ matrix.layers }}', path: native}
+      - name: Require full connectivity, copper clearance and timing
+        run: |
+          python3 - <<'PY'
+          import json,pathlib
+          read=lambda p:json.loads(pathlib.Path(p).read_text())
+          assert not read("fresh/summary.json")["routingErrors"]
+          assert not read("native/drc.json")["unconnected_items"]
+          assert not read("native/drc.json")["violations"]
+          t=read("native/project-timing.json")
+          assert all(r["passed"] for r in t["rules"]+t["stackupPadRules"])
+          PY
