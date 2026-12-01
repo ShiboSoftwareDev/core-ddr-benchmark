@@ -10,6 +10,6 @@ export function IcePiStorageFanout() {
     name="H3 storage fanout"
     phaseIndex={storagePhaseIndex}
     autorouter="fanout"
-    connections={storageNets.map(net => net.selectorName)}
+    connections={storageNets.flatMap(net => net.pins.filter(pin => pin.startsWith(".U1 ")))}
   />
 }
