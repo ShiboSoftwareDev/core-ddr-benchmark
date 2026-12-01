@@ -1,4 +1,4 @@
-name: Route DDR on the original surface signal layers and preserve the remaining non-ground BGA exits
+name: Negotiate ordinary two-terminal nets around the DDR copper and verify the complete board
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,125 +6,108 @@ permissions:
   contents: read
   actions: read
 jobs:
-  geometry:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        geometry: [early-power, all-plane-pads]
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
-      - uses: actions/download-artifact@v4
-        with:
-          name: cold-sdk-plane-boundaries-source-plane-and-signal-layers
-          run-id: 46689116960
-          github-token: ${{ github.token }}
-          path: fresh
-      - uses: actions/download-artifact@v4
-        with:
-          name: router-with-ordinary-gap-clearance
-          run-id: 46678349699
-          github-token: ${{ github.token }}
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: routed-ddr-after-copper-contacts-nominal-contact
-          run-id: 46681425750
-          github-token: ${{ github.token }}
-          path: height
-      - run: |
-          node -e 'const fs=require("fs");const f=fs.readdirSync("packages").find(n=>n.startsWith("tscircuit-capacity-autorouter-"));fs.writeFileSync("package.json",JSON.stringify({private:true,type:"module",dependencies:{"@tscircuit/capacity-autorouter":"file:./packages/"+f}}))'
-          bun install
-      - run: timeout 25m bun scripts/collect-outer-layer-copper-before-tuning.ts
-        env:
-          COPPER: ${{ matrix.geometry }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: two-signal-layer-ddr-${{ matrix.geometry }}
-          path: profile
-
-  fit:
-    needs: geometry
+  connect:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
-    strategy:
-      fail-fast: false
-      matrix:
-        schedule: [early-power, all-plane-pads, keep-signal-access]
+    timeout-minutes: 115
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/checks
+          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
+          path: checks
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: tscircuit/bus-lanes-solver
           ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
           path: bus-solver
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/copper-pour-solver
+          ref: c019580a2d104fd0087625c4b23114e51cae3453
+          path: pours
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
-        if: matrix.schedule != 'keep-signal-access'
-        with: {name: 'two-signal-layer-ddr-${{ matrix.schedule }}', path: profile}
+        with:
+          name: cold-whole-board-memory-and-io-cpu-supply
+          run-id: 46646497447
+          github-token: ${{ github.token }}
+          path: fresh
+      - uses: actions/download-artifact@v4
+        with:
+          name: full-board-with-correct-ddr-rerouted-timing
+          run-id: 46693443355
+          github-token: ${{ github.token }}
+          path: previous
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/via-stitch-solver
+          ref: 64f2ac7781b795bdc0d74ba411988e60767fa653
+          path: stitch
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/bga-escape-routing-solver
+          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
+          path: bga
+          persist-credentials: false
+      - working-directory: bga
+        run: |
+          bun install --frozen-lockfile
+          sed -i 's/const maxSteps = 3 \* cellsPerBallPitch/const maxSteps = Math.max(grid.columns, grid.rows) * Math.SQRT2/' lib/bga-escape-routing/findTerminalEscape.ts
+      - working-directory: pours
+        run: bun install --frozen-lockfile
+      - working-directory: stitch
+        run: bun install --frozen-lockfile
+      - working-directory: bus-solver
+        run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-board-with-correct-ddr-rerouted-timing
+          run-id: 46693443355
+          github-token: ${{ github.token }}
+          path: native-previous
       - uses: actions/download-artifact@v4
         with:
           name: routed-ddr-after-copper-contacts-nominal-contact
           run-id: 46681425750
           github-token: ${{ github.token }}
-          path: height
-      - uses: actions/download-artifact@v4
-        if: matrix.schedule == 'keep-signal-access'
-        with:
-          name: stable-pad-access-with-ddr-all
-          run-id: 46694603611
-          github-token: ${{ github.token }}
-          path: landings
-      - uses: actions/download-artifact@v4
-        if: matrix.schedule == 'keep-signal-access'
-        with:
-          name: locally-repaired-ddr-signals
-          run-id: 46691117040
-          github-token: ${{ github.token }}
-          path: firstfit
-      - uses: actions/download-artifact@v4
-        if: matrix.schedule == 'keep-signal-access'
-        with:
-          name: negotiated-bga-access-with-ddr-signals
-          run-id: 46692528383
-          github-token: ${{ github.token }}
-          path: secondfit
-      - uses: actions/download-artifact@v4
-        with:
-          name: cold-protected-memory-io-peripherals-first
-          run-id: 46653731680
-          github-token: ${{ github.token }}
-          path: fresh
+          path: model
       - run: |
-          python3 scripts/include-stackup-in-route-length.py
-          python3 scripts/fit-physical-contact-windows.py
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - run: timeout 75m bun scripts/match-ddr-in-the-generated-escape-corridor.ts
-        env:
-          COPPER: ${{ matrix.schedule }}
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,gzip
+          names={n["name"] for n in json.loads(gzip.decompress(Path("circuits/icepi-sbc.json.gz").read_bytes()))["nets"]}
+          opened={n for p in json.loads(Path("native-previous/drc.json").read_text())["unconnected_items"] for item in p["items"] for n in names if "["+n+"]" in item.get("description","")}
+          print("OPEN_ON_GENERATED_COPPER",sorted(opened))
+          Path("open-names.json").write_text(json.dumps(sorted(opened)))
+          PY
+      - working-directory: checks
+        run: |
+          bun install --frozen-lockfile
+          mkdir -p scripts
+          cp ../scripts/refill-generated-copper-for-stitching.ts scripts/
+          bun scripts/refill-generated-copper-for-stitching.ts
+          python3 ../scripts/expose-segment-roots.py
+          cp ../scripts/prepare-joined-copper-components.ts scripts/
+          bun scripts/prepare-joined-copper-components.ts
+      - run: timeout 85m bun scripts/negotiate-around-timed-copper.ts
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: layer-constrained-and-pad-access-ddr-${{ matrix.schedule }}
-          path: fit-result
-      - if: always()
-        run: |
+        with: {name: negotiated-replacements-on-the-204-net-board, path: next}
+      - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
+          sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
           mkdir -p native
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
           /usr/bin/python3 scripts/check-pure-tsx-board.py
           /usr/bin/python3 scripts/measure-native-project-ddr.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: 'native-current-fitted-ddr-${{ matrix.schedule }}', path: native}
+        with: {name: native-negotiated-ordinary-signal-routes, path: native}
