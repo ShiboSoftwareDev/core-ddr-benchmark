@@ -1,67 +1,90 @@
-name: Verify the complete DDR cohort and reroute the rejected carriers
+name: Route the full iCE/Pi TSX with bus carrier replanning
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
 permissions:
   contents: read
-  actions: read
 jobs:
-  measure:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [combine, measured-order, reverse]
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: tscircuit/bus-lanes-solver
+          ref: 9c857a6aaa086c82f1610a4d9d33dfd0b91f38ea
+          path: bus-solver
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/bus-lanes-solver
-          ref: b500ce08de0fbdfe2cbe426f911818f06c57ff53
-          path: bus-solver
+          repository: tscircuit/tscircuit-autorouter
+          ref: d7d8f5a45f1e0bf20bab366702a2b2cae298e8ea
+          path: autorouter
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Test and pack the bus solver
+        working-directory: bus-solver
+        run: |
+          bun install --frozen-lockfile
+          bun test tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
+          bun run build
+          mkdir -p ../packages
+          npm pack --pack-destination ../packages --silent
+      - name: Build the autorouter with the tested solver
+        working-directory: autorouter
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
+          const manifest = JSON.parse(readFileSync("package.json", "utf8"))
+          const tarball = readdirSync("../packages").find((name) => name.endsWith(".tgz"))
+          manifest.devDependencies["@tscircuit/bus-lanes-solver"] = "file:../packages/" + tarball
+          writeFileSync("package.json", JSON.stringify(manifest))
+          JS
+          bun install
+          bun run build
+          npm pack --pack-destination ../packages --silent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-routing-packages
+          path: packages/*.tgz
+  route:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2
       - uses: actions/download-artifact@v4
         with:
-          name: icepi-integrated-stack
-          run-id: 46598711589
-          github-token: ${{ github.token }}
-          path: captured
-      - uses: actions/download-artifact@v4
-        with:
-          name: length-audit-earlier-physical-checks
-          run-id: 46599897643
-          github-token: ${{ github.token }}
-          path: physical
-      - uses: actions/download-artifact@v4
-        with:
-          name: length-audit-control
-          run-id: 46599897643
-          github-token: ${{ github.token }}
-          path: control
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: carrier-options-*
-          run-id: 46601653145
-          github-token: ${{ github.token }}
-          path: options
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: regional-options-*
-          run-id: 46602278551
-          github-token: ${{ github.token }}
-          path: regional
-      - run: bun install --frozen-lockfile
-        working-directory: bus-solver
-      - run: bun scripts/verify-icepi-ddr-cohort.ts ${{ matrix.variant }}
+          name: tested-routing-packages
+          path: packages
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3305", react: "19.1.0" },
+            overrides: {
+              "@tscircuit/core": "https://pkg.pr.new/tscircuit/core/@tscircuit/core@443ad12",
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: verified-ddr-${{ matrix.variant }}
-          path: |
-            length-audit.json
-            matched-traces.json.gz
+          name: fresh-full-board
+          path: routing-results
