@@ -1,4 +1,4 @@
-name: Route the full memory board through public local dogbone and bus-lanes presets
+name: Measure physical fanout length bounds and inspect DDR channel handoff routing
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,55 +6,41 @@ permissions:
   contents: read
   actions: read
 jobs:
-  regional:
+  processor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 56
     strategy:
       fail-fast: false
       matrix:
-        mode: [auto-dogbones, dogbones-and-lanes, boundary-and-lanes, integrated-lanes]
+        mode: [native, canonical, pad-obstacles]
     env:
-      ICEPI_FANOUT: ${{ matrix.mode }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
         with:
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
+        with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: latest-tested-router
-          run-id: 46616321426
-          github-token: ${{ github.token }}
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: core-scoped-buses
+          name: joint-fanout-board-memory-and-storage
           run-id: 46630150958
           github-token: ${{ github.token }}
-          path: core-package
-      - name: Install the SDK with the integration build
+          path: fresh
+      - working-directory: autorouter
         run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
+          bun install --frozen-lockfile
+          cp ../scripts/inspect-ddr-channel.ts scripts/
+          python3 ../scripts/keep-saved-copper-identity.py
+          timeout 48m bun scripts/inspect-ddr-channel.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-board-presets-${{ matrix.mode }}
-          path: routing-results
+          name: ddr-boundary-handoff-${{ matrix.mode }}
+          path: calculated
+          if-no-files-found: ignore
