@@ -187,15 +187,21 @@ assert len(ports)==50 and len(reports)==18
 
 by_id = {p.m_Uuid.AsString():p.GetNetname() for fp in board.GetFootprints() for p in fp.Pads()}
 by_id.update({p.m_Uuid.AsString():p.GetNetname() for p in board.GetTracks()})
+by_id.update({z.m_Uuid.AsString():z.GetNetname() for z in board.Zones()})
 pad_counts = Counter(p.GetNetname() for fp in board.GetFootprints() for p in fp.Pads() if p.GetNetname())
 required = {n for n,c in pad_counts.items() if c >= 2}
 open_by_net = Counter()
 unmapped = []
 for item in drc.get("unconnected_items", []):
     owners = {by_id.get(x.get("uuid")) for x in item.get("items", [])} - {None}
+    if not owners:
+        for x in item.get("items", []):
+            label = x.get("description", "")
+            owners.update(n for n in required if "["+n+"]" in label)
     if len(owners) == 1:
         open_by_net[next(iter(owners))] += 1
     else:
         unmapped.append(item)
 print("FULL_BOARD_CONNECTIVITY", json.dumps({"multiPadNets":len(required),"physicallyComplete":len(required-set(open_by_net)),"openPairs":sum(open_by_net.values()),"unmapped":len(unmapped),"rails":{n:c for n,c in open_by_net.items() if n in ("GND","+1V5")}}))
+print("UNMAPPED_RATSNEST",json.dumps(unmapped[:3]))
 (work/"unconnected-by-net.json").write_text(json.dumps({"opens":open_by_net,"unmapped":unmapped},indent=2))
