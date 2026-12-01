@@ -1,4 +1,4 @@
-name: Reduce the fanout completion failure to a small physical pad field
+name: Verify the current SDK and the DDR interconnect after both physical fanouts
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,44 +6,93 @@ permissions:
   contents: read
   actions: read
 jobs:
-  fanout:
+  regional:
     strategy:
       fail-fast: false
       matrix:
-        seed: [17, 31, 34, 39, 45]
+        mode: [surfaces, bus-lanes]
     env:
-      SEED: ${{ matrix.seed }}
-      ORDER: failed-first
+      ICEPI_FANOUT: ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: latest-tested-router
+          run-id: 46616321426
+          github-token: ${{ github.token }}
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-scoped-buses
+          run-id: 46630150958
+          github-token: ${{ github.token }}
+          path: core-package
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-sdk-3306-${{ matrix.mode }}
+          path: routing-results
+  baseline:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - name: Run the complete original board on the published SDK
+        run: |
+          git fetch --depth 1 origin e50be0de5d1cdc7b97c5f0e012f273900c85ac56
+          git show FETCH_HEAD:circuits/icepi-sbc.tsx > circuits/icepi-sbc.tsx
+          git show FETCH_HEAD:circuits/icepi-ddr-routing.tsx > circuits/icepi-ddr-routing.tsx
+          node -e 'require("node:fs").writeFileSync("package.json", JSON.stringify({private:true,type:"module",dependencies:{tscircuit:"0.0.3306",react:"19.1.0","@tscircuit/math-utils":"0.0.39"}}))'
+          bun install
+          bun scripts/inspect-icepi-sdk-routing.tsx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: stock-sdk-3306, path: routing-results }
+  handoff:
+    strategy:
+      fail-fast: false
+      matrix:
+        sites: [memory, memory-and-storage]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
       - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
-          persist-credentials: false
+        with: { persist-credentials: false }
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: scoped-regions-memory
-          run-id: 46628161541
+          name: joint-fanout-board-${{ matrix.sites }}
+          run-id: 46630150958
           github-token: ${{ github.token }}
           path: fresh
-      - working-directory: fanout
-        run: bun install --frozen-lockfile
-      - name: Compare the existing fanout and the compatible selection on decreasing pad counts
-        run: |
-          mkdir -p calculated
-          for size in 6 10 14 19 25 32 40; do
-            timeout 55s bun scripts/reduce-fanout-case.ts "$size" || true
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: reduced-fanout-${{ matrix.seed }}
-          path: calculated
-          if-no-files-found: ignore
+      - run: bun scripts/describe-native-ddr-bridge.ts
