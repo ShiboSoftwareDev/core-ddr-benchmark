@@ -1,4 +1,4 @@
-name: Capture the default SDK matching handoff and verify independent geometry controls
+name: Keep existing package exits occupied while negotiating ordinary traces
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,23 +6,22 @@ permissions:
   contents: read
   actions: read
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  connect:
+    strategy:
+      fail-fast: false
+      matrix:
+        specimen: [retain-approaches, distinct-sites]
+    env: {APPROACH_MODE: '${{ matrix.specimen }}'}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 115
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/core
-          ref: a7a170169a4a5018ff7b4bf4917b8d2cd4921642
-          path: core
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
+          repository: tscircuit/checks
+          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
+          path: checks
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -30,193 +29,91 @@ jobs:
           ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
           path: bus-solver
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/copper-pour-solver
+          ref: c019580a2d104fd0087625c4b23114e51cae3453
+          path: pours
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - working-directory: fanout
+        with: {bun-version: 1.4.2}
+      - uses: actions/download-artifact@v4
+        with:
+          name: cold-whole-board-memory-and-io-cpu-supply
+          run-id: 46646497447
+          github-token: ${{ github.token }}
+          path: fresh
+      - uses: actions/download-artifact@v4
+        with:
+          name: ordinary-local-repair-accessible-memory
+          run-id: 46699652772
+          github-token: ${{ github.token }}
+          path: previous
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/via-stitch-solver
+          ref: 64f2ac7781b795bdc0d74ba411988e60767fa653
+          path: stitch
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/bga-escape-routing-solver
+          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
+          path: bga
+          persist-credentials: false
+      - working-directory: bga
         run: |
           bun install --frozen-lockfile
-          bun test tests/icepi-emmc-plane-site.test.ts
-          mkdir -p ../packages
-          npm pack --pack-destination ../packages --silent
-      - run: |
-          python3 scripts/include-stackup-in-route-length.py
-          python3 scripts/fit-physical-contact-windows.py
-          sed -i 's/this.viaCost = this.viaDiameter/this.viaCost = Math.max(this.viaDiameter, Math.max(0,...Object.values(input.copperLayerDepthsMm ?? {})) - Math.min(0,...Object.values(input.copperLayerDepthsMm ?? {})))/' bus-solver/lib/routed-bus-lengths/length-search-grid.ts
-          python3 scripts/pass-copper-layer-depths.py
-          cd core
-          git apply --check ../scripts/ordinary-power-pads-on-current-core.patch
-          git apply ../scripts/ordinary-power-pads-on-current-core.patch
+          sed -i 's/const maxSteps = 3 \* cellsPerBallPitch/const maxSteps = Math.max(grid.columns, grid.rows) * Math.SQRT2/' lib/bga-escape-routing/findTerminalEscape.ts
+      - working-directory: pours
+        run: bun install --frozen-lockfile
+      - working-directory: stitch
+        run: bun install --frozen-lockfile
       - working-directory: bus-solver
-        run: |
-          bun install --frozen-lockfile
-          bun run typecheck
-          bun test tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
-      - name: Bundle the candidate solver from source for the Core integration run
-        run: |
-          bun build scripts/observe-runtime-length-matching.ts --target=browser --external=@tscircuit/capacity-autorouter --outfile=core/lib/utils/autorouting/route-plane-and-timing-buses.js
-          python3 scripts/integrate-plane-and-timing-buses.py
-      - uses: actions/download-artifact@v4
-        with:
-          name: router-with-ordinary-gap-clearance
-          run-id: 46678349699
-          github-token: ${{ github.token }}
-          path: packages
-      - working-directory: core
-        name: Build Core with the plane fanout solver
-        run: |
-          node --input-type=module <<'JS'
-          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
-          const manifest = JSON.parse(readFileSync("package.json","utf8"))
-          manifest.overrides = { ...manifest.overrides, rollup: "4.44.1" }
-          manifest.devDependencies["@tscircuit/capacity-autorouter"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-capacity-autorouter-"))
-          manifest.devDependencies["@tscircuit/fanout-solver"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-fanout-solver-"))
-          writeFileSync("package.json", JSON.stringify(manifest))
-          JS
-          git apply --check ../scripts/pr-5981-routing-ownership.patch
-          git apply ../scripts/pr-5981-routing-ownership.patch
-          python3 ../scripts/retain-completed-joint-phase.py
-          bun install
-          bun run build
-          npm pack --pack-destination ../packages --silent
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sdk-with-physical-handoff-observer
-          path: packages/*.tgz
-  cold:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        order: [peripherals-first]
-    env:
-      MEMORY_SUPPLIES: cpu-supply
-      ICEPI_IO_ORDER: ${{ matrix.order }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-      - uses: actions/download-artifact@v4
-        with:
-          name: router-with-ordinary-gap-clearance
-          run-id: 46678349699
-          github-token: ${{ github.token }}
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: sdk-with-physical-handoff-observer
-          path: core-package
-      - uses: actions/checkout@v4
-        with:
-          ref: 00d1c1497e3513ce8e51d52779985dc9e4e70859
-          path: source-board
-          persist-credentials: false
-      - name: Use the complete source placement and normal TSX entry point
-        run: |
-          cp source-board/circuits/icepi-{sbc,ddr-routing,power-fanout}.tsx circuits/
-          cp source-board/scripts/inspect-icepi-sdk-routing.tsx scripts/
-      - name: Install the SDK with the integration build
-        run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=10s 30m bun scripts/capture-live-matcher.tsx
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: cold-sdk-physical-handoff-${{ matrix.order }}
-          path: routing-results
-  other-provider:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '25'}
+        run: bun install --frozen-lockfile
       - uses: actions/download-artifact@v4
         with:
           name: native-ordinary-local-repair-accessible-memory
           run-id: 46699652772
           github-token: ${{ github.token }}
-          path: measured
+          path: native-previous
       - uses: actions/download-artifact@v4
         with:
           name: routed-ddr-after-copper-contacts-nominal-contact
           run-id: 46681425750
           github-token: ${{ github.token }}
-          path: height
-      - uses: actions/download-artifact@v4
-        with:
-          name: cold-protected-memory-io-peripherals-first
-          run-id: 46653731680
-          github-token: ${{ github.token }}
-          path: fresh
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
-      - run: bun scripts/check-kicad-connected-layers.ts
+          path: model
+      - run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,gzip
+          names={n["name"] for n in json.loads(gzip.decompress(Path("circuits/icepi-sbc.json.gz").read_bytes()))["nets"]}
+          opened={n for p in json.loads(Path("native-previous/drc.json").read_text())["unconnected_items"] for item in p["items"] for n in names if "["+n+"]" in item.get("description","")}
+          print("OPEN_ON_GENERATED_COPPER",sorted(opened))
+          Path("open-names.json").write_text(json.dumps(sorted(opened)))
+          PY
+      - working-directory: checks
+        run: |
+          bun install --frozen-lockfile
+          mkdir -p scripts
+          bun ../scripts/restore-unique-generated-trace-ids.ts
+          cp ../scripts/refill-generated-copper-for-stitching.ts scripts/
+          bun scripts/refill-generated-copper-for-stitching.ts
+          python3 ../scripts/expose-segment-roots.py
+          cp ../scripts/prepare-joined-copper-components.ts scripts/
+          bun scripts/prepare-joined-copper-components.ts
+      - run: timeout 85m bun scripts/negotiate-with-preserved-terminal-copper.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'negotiated-pad-approaches-${{ matrix.specimen }}', path: next}
       - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
           sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
-          mkdir -p control native
-          cp measured/cm0.kicad_pcb control/
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o control/cm0.kicad_pro
-          cp control/cm0.kicad_pro native/
-          /usr/bin/python3 scripts/export-partially-routed-complete-board.py
-          /usr/bin/python3 scripts/retain-only-explicit-dsn-locks.py
-          curl -fsSL --retry 4 https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-2.6.0.jar -o freerouting.jar
-          echo 'a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729  freerouting.jar' | sha256sum -c
-      - name: Check three ordinary routing passes with the declared via and pad rules
-        run: |
-          java -Xmx5g -Djava.awt.headless=true -jar freerouting.jar -de control/cm0.dsn+control/cm0.kicad_pcb+control/cm0.kicad_pro -do control/cm0.ses --gui.enabled=false --api_server.enabled=false --usage_and_diagnostic_data.disable_analytics=true --router.exact_copper=true --router.neck_width_um=100 --router.autorouter.via_in_pad=false --router.max_threads=2 --router.autorouter.max_passes=3 --router.optimizer.enabled=false
-      - run: |
-          /usr/bin/python3 scripts/read-regenerated-copper-with-fixed-memory.py
-          cp height/input.json.gz fresh/phase-1-input.json.gz
+          mkdir -p native
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+          /usr/bin/python3 scripts/check-pure-tsx-board.py
           /usr/bin/python3 scripts/measure-native-project-ddr.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: ordinary-router-with-explicit-movability-and-pad-clearance
-          path: |
-            native
-            control/cm0.ses
-            control/cm0.dsn
-  physical-geometry:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 36
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/download-artifact@v4
-        with: {name: native-ordinary-local-repair-accessible-memory, run-id: 46699652772, github-token: '${{ github.token }}', path: native}
-      - uses: actions/download-artifact@v4
-        with: {name: cold-whole-board-memory-and-io-cpu-supply, run-id: 46646497447, github-token: '${{ github.token }}', path: fresh}
-      - uses: actions/download-artifact@v4
-        with: {name: layer-constrained-and-pad-access-ddr-keep-signal-access, run-id: 46696784616, github-token: '${{ github.token }}', path: model}
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-10.0-releases
-          sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
-          kicad-cli --version
-          cp model/input.json.gz fresh/phase-1-input.json.gz
-          /usr/bin/python3 scripts/measure-native-project-ddr.py
-          /usr/bin/python3 scripts/measure-outer-and-middle-copper.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: surface-and-centerline-on-accessible-206-net-board, path: native}
+        with: {name: 'native-negotiated-pad-approaches-${{ matrix.specimen }}', path: native}
