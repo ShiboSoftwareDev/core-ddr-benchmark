@@ -14,7 +14,7 @@ const srj=base,netMap=getFullConnectivityMapFromCircuitJson(circuit),id=n=>netMa
 const pours=circuit.filter(e=>e.type==="pcb_copper_pour").map(e=>({source:e,root:geo.physicalRoots.get(e.pcb_copper_pour_id),poly:getPourPolygon(e)}))
 const stack=["top","inner1","inner2","bottom"],rules={clear:srj.minTraceToPadEdgeClearance,via:srj.minViaPadDiameter,hole:srj.minViaHoleDiameter,viaPad:srj.minViaEdgeToPadEdgeClearance,holeHole:srj.minViaHoleEdgeToViaHoleEdgeClearance}
 const obstacles=srj.obstacles.map(o=>({...o,connectedTo:[...new Set([...o.connectedTo,...o.connectedTo.map(id)])]}))
-const fixed=[...srj.traces],plans=[]
+const fixed=[...srj.traces],plans=[],remainingRails=[]
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const layers=p=>p.layer?[p.layer]:p.layers??[]
 for(const row of rows.toSorted((a,b)=>a.conn.pointsToConnect.length-b.conn.pointsToConnect.length)){
@@ -102,10 +102,27 @@ for(const row of rows.toSorted((a,b)=>a.conn.pointsToConnect.length-b.conn.point
    const t={type:"pcb_trace",pcb_trace_id:"plane-island-"+plans.length,connection_name:net,route}
    plans.push(t);used.push(t)
  }
+ const extra=[]
+ for(const c of [...choices.values()].sort((a,b)=>a.cost-b.cost)){
+  const candidate=c.make(),v=candidate.find(p=>p.route_type==="via")
+  if(v&&newVias.includes(v))extra.push({...v,layers:stack,root:get(c.a)})
+ }
+ for(const t of used){
+  const v=t.route.find(x=>x.route_type==="via")
+  if(!v)continue
+  const from=points.find(p=>distance(p,t.route[0])<1e-7)
+  if(from)extra.push({x:v.x,y:v.y,layers:stack,root:get(from.root)})
+ }
+ for(const v of circuit.filter(e=>e.type==="pcb_via"&&id(e.pcb_via_id)===owner)){
+  const root=geo.physicalRoots.get(v.pcb_via_id)
+  if(root!==undefined && active.has(root))extra.push({x:v.x,y:v.y,layers:v.layers,root:get(root)})
+ }
+ remainingRails.push({conn:row.conn,name:row.name,anchors:[...points.map(p=>({...p,root:get(p.root)})),...extra]})
  const end=new Set(points.map(p=>get(p.root)))
  console.log("PHYSICAL_PLANE_LINKS",JSON.stringify({net:row.name,pads:points.length,islands:active.size,withPours:regions.length,possible:choices.size,bridges:used.length,left:end.size,copper:used.reduce((n,t)=>n+t.route.slice(1).reduce((v,p,i)=>v+distance(p,t.route[i]),0),0)}))
 }
 mkdirSync("../result",{recursive:true})
+writeFileSync("../result/remaining-rails.json.gz",gzipSync(JSON.stringify(remainingRails)))
 writeFileSync("../result/generated-processor.json.gz",gzipSync(JSON.stringify(plans)))
 writeFileSync("../result/after.json.gz",gzipSync(JSON.stringify([...fixed,...plans])))
 console.log("NATIVE_AUTO_PLANE_ROUTES",plans.length)
