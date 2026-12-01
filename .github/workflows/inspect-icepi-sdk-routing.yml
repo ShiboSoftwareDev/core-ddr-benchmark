@@ -1,4 +1,4 @@
-name: Route local power connections to the actual filled copper islands of the TSX
+name: Trace detailed copper changes and check the geometry of failed local routes
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,42 +6,34 @@ permissions:
   contents: read
   actions: read
 jobs:
-  remaining:
+  nodes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        schedule: [signals,signals-and-supply]
+        include:
+          - {schedule: processor-first, sample: storage, phase: 5}
+          - {schedule: processor-first, sample: hdmi, phase: 6}
+          - {schedule: processor-first, sample: gpio, phase: 7}
+          - {schedule: peripherals-first, sample: wireless, phase: 11}
     env:
-      INITIAL: ${{ matrix.schedule }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
+      PHASE: ${{ matrix.phase }}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/checks
-          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
-          path: checks
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bga-escape-routing-solver
-          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
-          path: bga
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: cold-whole-board-memory-and-io-cpu-supply
-          run-id: 46646497447
+          name: cold-protected-memory-io-${{ matrix.schedule }}
+          run-id: 46653731680
           github-token: ${{ github.token }}
           path: fresh
       - uses: actions/download-artifact@v4
@@ -50,62 +42,18 @@ jobs:
           run-id: 46654111675
           github-token: ${{ github.token }}
           path: prepared
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
-          mkdir -p native
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          echo '[]' > fresh/physical-graphics.json
-      - uses: actions/download-artifact@v4
-        with:
-          name: cold-whole-board-memory-and-io-cpu-supply
-          run-id: 46646497447
-          github-token: ${{ github.token }}
-          path: source-ids
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - working-directory: bga
-        run: bun install --frozen-lockfile
-      - run: bun scripts/escape-real-surface-pins.ts
-      - working-directory: checks
+      - working-directory: autorouter
         run: |
           bun install --frozen-lockfile
-          python3 ../scripts/expose-existing-copper-roots.py
-          mkdir -p scripts
-          cp ../scripts/prepare-cold-board-physical-ports.ts scripts/
-          bun scripts/prepare-cold-board-physical-ports.ts
-          cp ../scripts/route-real-poured-islands.ts scripts/
-          bun scripts/route-real-poured-islands.ts
+          git apply ../scripts/icepi-actual-drill-center.patch
+          python3 ../scripts/replan-ports-with-real-copper.py
+          cp ../scripts/inspect-actual-failed-node.ts scripts/
+          cp ../scripts/read-real-port-owners.ts scripts/
+          bun scripts/read-real-port-owners.ts
+          bun scripts/inspect-actual-failed-node.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: early-physical-pads-${{ matrix.schedule }}
-          path: result
-          if-no-files-found: ignore
-      - uses: actions/download-artifact@v4
-        with:
-          name: latest-tested-router
-          run-id: 46638957988
-          github-token: ${{ github.token }}
-          path: packages
-      - run: npm install --no-audit --no-fund --no-save ./packages/tscircuit-capacity-autorouter-*.tgz
-      - run: timeout 95m bun scripts/route-open-physical-pads.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: generated-through-bga-handoffs-${{ matrix.schedule }}
-          path: downstream
-          if-no-files-found: ignore
-      - run: |
-          cp downstream/generated-processor.json.gz result/generated-processor.json.gz
-          python scripts/merge-normal-router-phase-for-kicad.py
-      - run: |
-          /usr/bin/python3 scripts/check-pure-tsx-board.py
-          /usr/bin/python3 scripts/compare-icepi-native-lengths.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: verified-early-native-handoffs-${{ matrix.schedule }}
-          path: native
+          name: true-wire-clearance-routing-${{ matrix.sample }}
+          path: calculated
           if-no-files-found: ignore
