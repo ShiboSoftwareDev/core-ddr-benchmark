@@ -1,4 +1,4 @@
-name: Route the physical RAM calibration and reference pins before the DDR bus
+name: Reserve copper only in the region that failed detailed routing
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,57 +6,54 @@ permissions:
   contents: read
   actions: read
 jobs:
-  cold:
+  nodes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        reference: [all, ram-zq]
+        include:
+          - {schedule: processor-first, sample: storage, phase: 5}
+          - {schedule: processor-first, sample: hdmi, phase: 6}
+          - {schedule: processor-first, sample: gpio, phase: 7}
+          - {schedule: peripherals-first, sample: wireless, phase: 11}
     env:
-      MEMORY_SUPPLIES: cpu-supply
-      ICEPI_IO_ORDER: peripherals-first
-      EARLY_REFERENCE: ${{ matrix.reference }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 185
+      PHASE: ${{ matrix.phase }}
     steps:
       - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
         with:
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
+        with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: router-with-real-copper-port-clearance
-          run-id: 46665135403
-          github-token: ${{ github.token }}
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: core-completed-timing-and-ownership
+          name: cold-protected-memory-io-${{ matrix.schedule }}
           run-id: 46653731680
           github-token: ${{ github.token }}
-          path: core-package
-      - name: Install the SDK with the integration build
+          path: fresh
+      - uses: actions/download-artifact@v4
+        with:
+          name: prepared-current-ordinary-and-planes
+          run-id: 46654111675
+          github-token: ${{ github.token }}
+          path: prepared
+      - working-directory: autorouter
         run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=30s 170m bun scripts/inspect-icepi-sdk-routing.tsx
+          bun install --frozen-lockfile
+          git apply ../scripts/icepi-actual-drill-center.patch
+          python3 ../scripts/replan-local-occupied-ports.py
+          cp ../scripts/inspect-actual-failed-node.ts scripts/
+          cp ../scripts/read-real-port-owners.ts scripts/
+          bun scripts/read-real-port-owners.ts
+          bun scripts/inspect-actual-failed-node.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cold-memory-references-${{ matrix.reference }}
-          path: routing-results
+          name: route-with-regional-port-clearance-${{ matrix.sample }}
+          path: calculated
+          if-no-files-found: ignore
