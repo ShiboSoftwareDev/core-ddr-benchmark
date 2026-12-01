@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { gzipSync } from "node:zlib"
 import { RootCircuit } from "tscircuit"
+import { observeLengthMatching } from "./observe-icepi-length-matching"
 import { IcePiSbc } from "../circuits/icepi-sbc"
 
 const circuit = new RootCircuit()
@@ -63,6 +64,7 @@ circuit.on("solver:ended", (event) => {
   })
 })
 
+observeLengthMatching(saveCapture)
 circuit.add(<IcePiSbc />)
 await circuit.renderUntilSettled()
 const circuitJson = circuit.getCircuitJson()

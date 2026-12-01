@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        router: [published-sdk, upstream-router, core-pr]
+        router: [published-sdk, integrated-stack]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,10 +31,8 @@ jobs:
           node --input-type=module <<'JS'
           import { writeFileSync } from "node:fs"
           const overrides = {}
-          if (process.env.ROUTER_BUILD === "upstream-router") {
-            overrides["@tscircuit/capacity-autorouter"] = "0.0.1169"
-          }
-          if (process.env.ROUTER_BUILD === "core-pr") {
+          if (process.env.ROUTER_BUILD === "integrated-stack") {
+            overrides["@tscircuit/capacity-autorouter"] = "https://npm-releases.tscircuit.com/npm-tarballs/45718138507-1/tscircuit-capacity-autorouter-0.0.1164.tgz"
             overrides["@tscircuit/core"] = "https://pkg.pr.new/tscircuit/core/@tscircuit/core@443ad12"
           }
           writeFileSync("package.json", JSON.stringify({
