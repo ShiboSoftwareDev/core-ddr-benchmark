@@ -45,6 +45,10 @@ circuit.on("autorouting:start", (event) => {
 circuit.on("autorouting:end", (event) => {
   saveCapture(`phase-${phaseCount}-output`, event.simpleRouteJson)
   record({ event: event.type, phase: event.phaseName, traces: event.simpleRouteJson.traces?.length ?? 0 })
+  if (event.phaseName === "DDR") {
+    saveCapture("circuit",circuit.getCircuitJson())
+    writeFileSync(`${outputDirectory}/ddr-complete.json`,JSON.stringify({initialCopper,phaseCount,elapsedMs:Math.round(performance.now()-startedAt),traces:event.simpleRouteJson.traces?.length}))
+  }
 })
 circuit.on("autorouting:error", (event) => {
   record({ event: event.type, phase: event.phaseName, error: event.error?.message })
