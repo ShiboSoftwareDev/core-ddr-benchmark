@@ -1,4 +1,4 @@
-name: Inspect the two processor-IO terminals that block the actual third routing phase
+name: Test drill access under the unchanged DDR routes with the fanout solver's own clearance rules
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,41 +6,39 @@ permissions:
   contents: read
   actions: read
 jobs:
-  processor:
-    runs-on: ubuntu-latest
-    timeout-minutes: 56
+  fanout:
     strategy:
       fail-fast: false
       matrix:
-        mode: [native, completed-fixed, strict]
+        sites: [rules-only, adaptive]
     env:
-      MODE: ${{ matrix.mode }}
+      SITES: ${{ matrix.sites }}
+      ORDER: failed-first
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
-          path: autorouter
+          repository: tscircuit/fanout-solver
+          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
+          path: fanout
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: fresh-interface-groups
-          run-id: 46622052070
+          name: fresh-full-board-ddr-first
+          run-id: 46610129023
           github-token: ${{ github.token }}
           path: fresh
-      - working-directory: autorouter
-        run: |
-          bun install --frozen-lockfile
-          git apply ../scripts/icepi-preload-via.patch
-          cp ../scripts/check-icepi-processor-ports.ts scripts/
-          timeout 48m bun scripts/check-icepi-processor-ports.ts
+      - working-directory: fanout
+        run: bun install --frozen-lockfile
+      - run: bun scripts/refine-icepi-plane-landing.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: processor-port-${{ matrix.mode }}
+          name: native-via-sites-${{ matrix.sites }}
           path: calculated
           if-no-files-found: ignore
