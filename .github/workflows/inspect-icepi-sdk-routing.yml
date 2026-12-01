@@ -1,4 +1,4 @@
-name: Validate shortage recovery from normal fanout assignment cache on board and regression tests
+name: Test the best physically possible pad-to-pad span among the generated package escapes
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -29,23 +29,16 @@ jobs:
         with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: scoped-regions-${{ matrix.sites }}
-          run-id: 46628161541
+          name: joint-fanout-board-${{ matrix.sites }}
+          run-id: 46630150958
           github-token: ${{ github.token }}
           path: fresh
       - working-directory: fanout
         run: bun install --frozen-lockfile
-      - working-directory: fanout
-        run: |
-          cp ../scripts/select-cached-bus-escapes.ts lib/
-          python3 ../scripts/try-previous-bus-escapes.py
-          bunx biome format --write lib/fanout-solver.ts lib/select-cached-bus-escapes.ts
-          bun run typecheck
-          bun test tests/select-compatible-candidates.test.ts tests/layer-routing-attempts.test.ts tests/icepi-emmc-plane-site.test.ts tests/layer-combinations.test.ts tests/negotiated-route-progress.test.ts tests/bus-atomicity.test.ts
-      - run: bun scripts/verify-cached-fanout.ts
+      - run: bun scripts/assess-paired-fanout-lengths.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: production-cache-${{ matrix.sites }}
+          name: paired-window-candidates-${{ matrix.sites }}
           path: calculated
           if-no-files-found: ignore
