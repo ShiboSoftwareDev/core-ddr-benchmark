@@ -1,0 +1,19 @@
+from pathlib import Path
+
+def replace(path, old, new):
+    source = path.read_text()
+    assert source.count(old) == 1, (str(path), old, source.count(old))
+    path.write_text(source.replace(old, new))
+replace(Path("bus-solver/lib/routed-bus-lengths/routed-bus-length-solver.ts"), "import { RoutedBusCopper } from \"./routed-bus-copper\"", "import { RoutedBusCopper } from \"./routed-bus-copper\"\nimport { selectLengthMatchedRoutes } from \"./select-length-matched-routes\"")
+replace(Path("bus-solver/lib/routed-bus-lengths/routed-bus-length-solver.ts"), "  routedTraces: Trace[]", "  routedTraces: Trace[]\n  matchedTraces?: Trace[]")
+replace(Path("bus-solver/lib/routed-bus-lengths/routed-bus-length-solver.ts"), "this.routes = [...problem.routedTraces]", "this.routes = selectLengthMatchedRoutes(problem)")
+replace(Path("autorouter/lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/AutoroutingPipelineSolver9_PreloadedTraceGraph.ts"), "  lengthMatchingPostProcessingSolver?: LengthMatchingPostProcessingSolver", "  matchedBusRoutingSolver?: AutoroutingPipelineSolver9_PreloadedTraceGraph\n  lengthMatchingPostProcessingSolver?: LengthMatchingPostProcessingSolver")
+replace(Path("autorouter/lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/AutoroutingPipelineSolver9_PreloadedTraceGraph.ts"), "    const constructorParams = pipelineStepDef.getConstructorParams(this)", "    if (\n      pipelineStepDef.solverName === \"lengthMatchingPostProcessingSolver\" &&\n      this.originalSrj.traces?.length &&\n      this.originalSrj.buses?.some(bus => bus.minLength !== undefined || bus.maxLength !== undefined)\n    ) {\n      this.matchedBusRoutingSolver ??= new AutoroutingPipelineSolver9_PreloadedTraceGraph(\n        { ...this.originalSrj, traces: [] }, this.opts,\n      )\n      if (!this.matchedBusRoutingSolver.solved && !this.matchedBusRoutingSolver.failed) {\n        this.matchedBusRoutingSolver.step()\n        return\n      }\n    }\n    const constructorParams = pipelineStepDef.getConstructorParams(this)")
+replace(Path("autorouter/lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/pipeline9PostProcessingSteps.ts"), "          originalSrj: pipeline.originalSrj,", "          originalSrj: pipeline.originalSrj,\n          matchedHdRoutes: pipeline.matchedBusRoutingSolver?.solved\n            ? pipeline.matchedBusRoutingSolver._getOutputHdRoutes()\n            : undefined,")
+replace(Path("autorouter/lib/solvers/length-matching-post-processing-solver.ts"), "  originalSrj?: SimpleRouteJson", "  originalSrj?: SimpleRouteJson\n  matchedHdRoutes?: HighDensityRoute[]")
+replace(Path("autorouter/lib/solvers/length-matching-post-processing-solver.ts"), "        fixedTraces: this.params.traces,", "        fixedTraces: this.params.traces,\n        matchedHdRoutes: this.params.matchedHdRoutes,")
+replace(Path("autorouter/lib/solvers/createRoutedBusLengthSolver.ts"), "  hdRoutes,\n  fixedTraces,", "  hdRoutes,\n  matchedHdRoutes,\n  fixedTraces,")
+replace(Path("autorouter/lib/solvers/createRoutedBusLengthSolver.ts"), "  hdRoutes: HighDensityRoute[]\n  fixedTraces:", "  hdRoutes: HighDensityRoute[]\n  matchedHdRoutes?: HighDensityRoute[]\n  fixedTraces:")
+replace(Path("autorouter/lib/solvers/createRoutedBusLengthSolver.ts"), "  const routedTraces = hdRoutes.map((hdRoute) =>", "  const toRoutedTrace = (hdRoute: HighDensityRoute) =>")
+replace(Path("autorouter/lib/solvers/createRoutedBusLengthSolver.ts"), "      throughViaLayers,\n    ),\n  )\n  const connections", "      throughViaLayers,\n    )\n  const routedTraces = hdRoutes.map(toRoutedTrace)\n  const connections")
+replace(Path("autorouter/lib/solvers/createRoutedBusLengthSolver.ts"), "    routedTraces,\n    fixedConnectionNames:", "    routedTraces,\n    matchedTraces: matchedHdRoutes?.map(toRoutedTrace),\n    fixedConnectionNames:")

@@ -1,4 +1,4 @@
-name: Check DDR routing candidates by physical terminal pair with both supplies present
+name: Cold-route the complete TSX with newly computed supply-aware DDR candidates
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,58 +6,108 @@ permissions:
   contents: read
   actions: read
 jobs:
-  measure:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [ddr-supply]
-        preference: [combined]
-    env:
-      VARIANT: ${{ matrix.variant }}
-      PREFERENCE: ${{ matrix.preference }}
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: tscircuit/bus-lanes-solver
           ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
           path: bus-solver
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: native-matcher-${{ matrix.variant }}
-          run-id: 46636077651
-          github-token: ${{ github.token }}
-          path: captured
       - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - uses: actions/download-artifact@v4
         with:
-          name: bus-repair-finite-search
-          run-id: 46622271770
-          github-token: ${{ github.token }}
-          path: ddr
-      - uses: actions/download-artifact@v4
-        with:
-          name: fresh-dedicated-${{ matrix.variant }}
-          run-id: 46622052070
-          github-token: ${{ github.token }}
-          path: rails
-      - working-directory: bus-solver
+          bun-version: 1.4.2
+      - name: Apply the named-path integration to current main
+        working-directory: autorouter
+        run: git apply --check ../scripts/icepi-router-integration.patch && git apply ../scripts/icepi-router-integration.patch
+      - name: Build the terminal-matched candidate solver
         run: |
+          cp scripts/select-length-matched-routes.ts bus-solver/lib/routed-bus-lengths/
+          python scripts/install-fresh-matched-bus.py
+          cd bus-solver
           bun install --frozen-lockfile
-
-      - run: bun scripts/compare-supply-aware-routes.ts --score
+          bun run typecheck
+          bun test tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
+          bun run build
+          mkdir -p ../packages
+          npm pack --pack-destination ../packages --silent
+      - name: Build the autorouter with the tested solver
+        working-directory: autorouter
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
+          const manifest = JSON.parse(readFileSync("package.json", "utf8"))
+          const tarball = readdirSync("../packages").find((name) => name.startsWith("tscircuit-bus-lanes-solver-"))
+          manifest.devDependencies["@tscircuit/bus-lanes-solver"] = "file:../packages/" + tarball
+          writeFileSync("package.json", JSON.stringify(manifest))
+          JS
+          bun install
+          bun test tests/repro/pipeline9-explicit-width-terminal-pairs.test.ts tests/solvers/explicit-width-path-cycle.test.ts tests/solvers/partial-path-bus-width.test.ts tests/features/pipeline9-joint-drc-repair-stages.test.ts tests/features/pipeline9-repair-result-selection.test.ts
+          bun run build
+          mkdir -p ../latest
+          npm pack --pack-destination ../latest --silent
       - uses: actions/upload-artifact@v4
         with:
-          name: initial-supply-matcher-${{ matrix.variant }}-${{ matrix.preference }}
-          path: candidate/initial.json
-      - run: bun scripts/compare-supply-aware-routes.ts --solve
+          name: latest-tested-router
+          path: latest/*.tgz
+  route:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [controller-supply, ddr-supply]
+    env:
+      ICEPI_PHASE_ORDER: ${{ matrix.order }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: latest-tested-router
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-plane-fanout
+          run-id: 46610129023
+          github-token: ${{ github.token }}
+          path: core-package
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 145m bun scripts/inspect-icepi-sdk-routing.tsx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: physical-power-matcher-${{ matrix.variant }}-${{ matrix.preference }}
-          path: candidate
+          name: fresh-full-board-${{ matrix.order }}
+          path: routing-results
