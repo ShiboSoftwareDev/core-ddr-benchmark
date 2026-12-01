@@ -1,0 +1,168 @@
+diff --git a/lib/components/primitive-components/Group/Group.ts b/lib/components/primitive-components/Group/Group.ts
+--- a/lib/components/primitive-components/Group/Group.ts
++++ b/lib/components/primitive-components/Group/Group.ts
+@@ -1170,14 +1170,20 @@ export class Group<Props extends z.ZodType<any, any, any> = typeof groupProps>
+       implicitPhaseLabelOrdinals.set(label, ordinal)
+       routingPhaseDebugLabels.set(plan, `${label} ${ordinal}`)
+     }
+-    const hasFanoutStage = routingStages.some(({ autorouterConfig }) =>
+-      ["fanout", "single_layer_fanout", "dogbone"].includes(
+-        autorouterConfig.preset ?? "",
++    const fanoutStages = routingStages.filter(
++      ({ strategy }) => strategy.acceptsPlaneTerminations,
++    )
++    const fanoutPourNetMap =
++      fanoutStages.length > 0
++        ? Group_getFanoutPourNetMap(this, routingPhasePlans)
++        : undefined
++    const fanoutSourceTraceIds = new Set(
++      fanoutStages.flatMap(({ routingPhasePlan }) =>
++        routingPhasePlan.traces.flatMap((trace) =>
++          trace.source_trace_id ? [trace.source_trace_id] : [],
++        ),
+       ),
+     )
+-    const fanoutPourNetMap = hasFanoutStage
+-      ? Group_getFanoutPourNetMap(this, routingPhasePlans)
+-      : undefined
+     // Every phase in this run must preserve the same declared source connectivity.
+     const { simpleRouteJson, connMap: desiredConnMap } =
+       getSimpleRouteJsonFromCircuitJson({
+@@ -1188,6 +1194,7 @@ export class Group<Props extends z.ZodType<any, any, any> = typeof groupProps>
+         subcircuit_id: this.subcircuit_id,
+         subcircuitComponent: this,
+         fanoutPourNetMap,
++        fanoutSourceTraceIds,
+       })
+     let baseSimpleRouteJson = simpleRouteJson
+ 
+@@ -1536,6 +1543,7 @@ export class Group<Props extends z.ZodType<any, any, any> = typeof groupProps>
+             subcircuitComponent: this,
+             routingPcbGroupId: activeCustomBreakoutRoutingGroupId,
+             fanoutPourNetMap,
++            fanoutSourceTraceIds,
+           }).simpleRouteJson
+           const activeGroupCopperPourObstacles =
+             activeGroupSimpleRouteJson.obstacles.filter(
+diff --git a/lib/components/primitive-components/Group/Group_getFanoutPourNetMap.ts b/lib/components/primitive-components/Group/Group_getFanoutPourNetMap.ts
+--- a/lib/components/primitive-components/Group/Group_getFanoutPourNetMap.ts
++++ b/lib/components/primitive-components/Group/Group_getFanoutPourNetMap.ts
+@@ -35,7 +35,7 @@ const toFanoutPourNetMap = (
+  */
+ export const Group_getFanoutPourNetMap = (
+   group: Group<any>,
+-  routingPhasePlans: RoutingPhasePlan[],
++  routingPhasePlans: ReadonlyArray<Pick<RoutingPhasePlan, "fanoutPourNetMap">>,
+ ): FanoutPourNetMap | undefined => {
+   const explicitMaps = routingPhasePlans
+     .map((plan) => plan.fanoutPourNetMap)
+diff --git a/lib/components/primitive-components/Group/Group_getRoutingPhasePlans.ts b/lib/components/primitive-components/Group/Group_getRoutingPhasePlans.ts
+--- a/lib/components/primitive-components/Group/Group_getRoutingPhasePlans.ts
++++ b/lib/components/primitive-components/Group/Group_getRoutingPhasePlans.ts
+@@ -1,3 +1,6 @@
++import { getLocalAutorouterStrategy } from "lib/utils/autorouting/local-autorouter-strategies"
++import { getPlaneTerminatedSourceTraceLayers } from "lib/utils/autorouting/getBusesForSimpleRouteJson"
++import { Group_getFanoutPourNetMap } from "./Group_getFanoutPourNetMap"
+ import { getBoundsFromPoints } from "@tscircuit/math-utils"
+ import type {
+   AutorouterProp,
+@@ -495,15 +498,41 @@ export function Group_getRoutingPhasePlans(
+     if (connectionSelectors.length > 0) {
+       const plan = getOrCreateRoutingPhasePlan(plansByPhaseIndex, phaseIndex)
+       plan.connectionSelectors = connectionSelectors
++      const autorouterConfig = phaseProps.autorouter
++        ? getPresetAutoroutingConfig(
++            phaseProps.autorouter,
++            group.root?.platform,
++          )
++        : group._getAutorouterConfig()
++      const planeLayerBySourceTraceId =
++        getLocalAutorouterStrategy(autorouterConfig.preset)
++          .acceptsPlaneTerminations && group.root
++          ? getPlaneTerminatedSourceTraceLayers({
++              fanoutPourNetMap: Group_getFanoutPourNetMap(group, [
++                {
++                  fanoutPourNetMap:
++                    phaseProps.fanoutPourNetMap ??
++                    groupFanoutProps.fanoutPourNetMap,
++                },
++              ]),
++              sourceNets: group.root.db.source_net.list(),
++              sourceTraces: group.root.db.source_trace.list(),
++              subcircuitId: group.subcircuit_id,
++            })
++          : undefined
+ 
+       for (const trace of traces) {
+         if (breakoutByTrace.has(trace)) continue
+         if (selectedTracesByPhaseIndex.get(phaseIndex)!.has(trace)) {
+           // A pin-to-net leg contributes a port to a single SRJ net connection.
+-          // Move that routing target with its selected trace; multi-port traces
+-          // (e.g. explicit differential-pair sections) retain path ownership.
++          // A plane drop already has its own routing target. Keep the other
++          // pads on that net in their original phase.
+           const connectedNets =
+-            trace._findConnectedPorts().ports?.length === 1
++            trace._findConnectedPorts().ports?.length === 1 &&
++            !(
++              trace.source_trace_id &&
++              planeLayerBySourceTraceId?.has(trace.source_trace_id)
++            )
+               ? nets.filter(
+                   (net) =>
+                     !breakoutByNet.has(net) &&
+diff --git a/lib/utils/autorouting/getSimpleRouteJsonFromCircuitJson.ts b/lib/utils/autorouting/getSimpleRouteJsonFromCircuitJson.ts
+--- a/lib/utils/autorouting/getSimpleRouteJsonFromCircuitJson.ts
++++ b/lib/utils/autorouting/getSimpleRouteJsonFromCircuitJson.ts
+@@ -129,6 +129,7 @@ export const getSimpleRouteJsonFromCircuitJson = ({
+   routingPcbGroupId,
+   pcb_panel_id,
+   fanoutPourNetMap,
++  fanoutSourceTraceIds,
+   ignoreExistingTopLevelPcbRouteState = false,
+ }: {
+   db?: CircuitJsonUtilObjects
+@@ -161,6 +162,7 @@ export const getSimpleRouteJsonFromCircuitJson = ({
+    * are mapped here become internal plane-terminated buses in SRJ.
+    */
+   fanoutPourNetMap?: FanoutPourNetMap
++  fanoutSourceTraceIds?: ReadonlySet<SourceTrace["source_trace_id"]>
+   /**
+    * Excludes existing root-level PCB route state from a fresh routing problem.
+    * Routed child-subcircuit traces and vias remain fixed routing geometry.
+@@ -651,6 +653,8 @@ export const getSimpleRouteJsonFromCircuitJson = ({
+     // Emitting plane terminations too would duplicate them without a source pad.
+     sourceTraces: sourceTraces.filter(
+       (sourceTrace) =>
++        (!fanoutSourceTraceIds ||
++          fanoutSourceTraceIds.has(sourceTrace.source_trace_id)) &&
+         !sourceTrace.connected_source_port_ids.some((sourcePortId) =>
+           sourcePortIdToBreakoutPoint.has(sourcePortId),
+         ),
+diff --git a/lib/utils/autorouting/local-autorouter-strategies.ts b/lib/utils/autorouting/local-autorouter-strategies.ts
+--- a/lib/utils/autorouting/local-autorouter-strategies.ts
++++ b/lib/utils/autorouting/local-autorouter-strategies.ts
+@@ -41,6 +41,7 @@ export interface LocalAutorouterStrategyContext {
+ export interface LocalAutorouterStrategy {
+   /** Keep completed copper fixed in subsequent routing stages. */
+   preserveOutputTraces?: boolean
++  acceptsPlaneTerminations?: boolean
+   name: string
+   cacheable: boolean
+   followUpAutorouter?: AutorouterProp
+@@ -87,6 +88,7 @@ const createFanoutAutorouterStrategy = (
+   mode: FanoutAutorouterMode,
+ ): LocalAutorouterStrategy => ({
+   name: mode,
++  acceptsPlaneTerminations: true,
+   cacheable: false,
+   followUpAutorouter: "default",
+   getSolverName: () => "FanoutSolver",
+@@ -122,6 +124,7 @@ const localAutorouterStrategies = new Map<string, LocalAutorouterStrategy>([
+       name: "dogbone",
+       preserveOutputTraces: true,
+       followUpAutorouter: "default",
++      acceptsPlaneTerminations: true,
+       cacheable: false,
+       getSolverName: () => "DogboneFanoutSolver",
+       create: ({
