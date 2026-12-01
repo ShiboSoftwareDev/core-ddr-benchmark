@@ -1,4 +1,4 @@
-name: Check the USB routing step that introduced a clearance error on an existing trace
+name: Route all DDR ground pads with the full processor, RAM and end-to-end board
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,72 +6,57 @@ permissions:
   contents: read
   actions: read
 jobs:
-  clearance:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+  cold:
     strategy:
       fail-fast: false
       matrix:
-        comparison: [default,exact]
+        ground: [with-memory,before-memory]
     env:
-      CHECK: ${{ matrix.comparison }}
-      PHASE: '10'
+      MEMORY_SUPPLIES: cpu-supply
+      ICEPI_IO_ORDER: peripherals-first
+      RAM_GROUND: ${{ matrix.ground }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 185
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/checkout@v4
         with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
-          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
+        with:
+          bun-version: 1.4.2
       - uses: actions/download-artifact@v4
         with:
-          name: cold-protected-memory-io-peripherals-first
+          name: router-with-regional-copper-clearance
+          run-id: 46668180656
+          github-token: ${{ github.token }}
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-completed-timing-and-ownership
           run-id: 46653731680
           github-token: ${{ github.token }}
-          path: fresh
-      - uses: actions/download-artifact@v4
-        with:
-          name: prepared-current-ordinary-and-planes
-          run-id: 46654111675
-          github-token: ${{ github.token }}
-          path: prepared
-      - working-directory: autorouter
+          path: core-package
+      - name: Install the SDK with the integration build
         run: |
-          bun install --frozen-lockfile
-          git apply ../scripts/icepi-actual-drill-center.patch
-          python3 ../scripts/replan-ports-with-real-copper.py
-          if [ "$CHECK" = exact ]; then python3 ../scripts/score-exact-board-copper.py; fi
-          cp ../scripts/compare-ethernet-clearance.ts scripts/
-          bun scripts/compare-ethernet-clearance.ts
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 170m bun scripts/inspect-icepi-sdk-routing.tsx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: measured-native-usb-with-${{ matrix.comparison }}
-          path: calculated
-          if-no-files-found: ignore
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
-          mkdir -p native
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          mkdir -p result
-          cp calculated/generated-processor.json.gz result/generated-processor.json.gz
-          python3 - <<'PY'
-          from pathlib import Path
-          for p in Path("fresh").glob("phase-*-input.json.gz"):
-              if int(p.name.split("-")[1])>10: p.unlink()
-          PY
-          python3 scripts/merge-normal-router-phase-for-kicad.py
-          /usr/bin/python3 scripts/check-pure-tsx-board.py
-          /usr/bin/python3 scripts/compare-icepi-native-lengths.py
-          /usr/bin/python3 scripts/describe-actual-clearances.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: independent-rule-check-usb-${{ matrix.comparison }}
-          path: native
+          name: cold-with-full-ddr-ground-${{ matrix.ground }}
+          path: routing-results

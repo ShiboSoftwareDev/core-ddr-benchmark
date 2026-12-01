@@ -14,7 +14,7 @@ const drops = packages.map(part => {
   const prefix = `.${part.name} > .`
   return {
     name: part.name,
-    traces: nets.filter(net => hasPlane.has(net.selectorName) && net.name !== "GND").flatMap(net =>
+    traces: nets.filter(net => hasPlane.has(net.selectorName) && (net.name !== "GND" || part.name === "U2")).flatMap(net =>
       net.pins.filter(pin => {
         if (!pin.startsWith(prefix)) return false
         const pad = part.pads.find(pad => pad.pin === pin.slice(prefix.length))
@@ -32,13 +32,17 @@ export const planeDropPins = new Set(drops.flatMap(part => part.traces.map(trace
 const supply = nets.find(net=>net.name === "+1V5")!
 const supplyDrops = drops.flatMap(part=>part.traces.filter(t=>t.to==="net."+supply.selectorName))
 const cpuSupply = process.env.MEMORY_SUPPLIES === "cpu-supply" ? supplyDrops.filter(t=>t.from.startsWith(".U1 ")) : []
+const ground=nets.find(net=>net.name==="GND")!
+const ramGround=drops.flatMap(part=>part.traces.filter(t=>t.to==="net."+ground.selectorName))
+const jointGround=process.env.RAM_GROUND==="with-memory"?ramGround:[]
+const firstGround=process.env.RAM_GROUND==="before-memory"?ramGround:[]
 const early = new Set(cpuSupply)
-export const memorySupplyTraces = supplyDrops.filter(t=>!early.has(t))
+export const memorySupplyTraces = [...supplyDrops.filter(t=>!early.has(t)),...jointGround]
 export const memoryPlanes = planeNets
-export const ddrPhaseIndex = cpuSupply.length?1:0
-const allSupply = new Set(supplyDrops)
+export const ddrPhaseIndex = Number(cpuSupply.length>0)+Number(firstGround.length>0)
+const allSupply = new Set([...supplyDrops,...ramGround])
 const later = drops.map(p=>({...p,traces:p.traces.filter(t=>!allSupply.has(t))})).filter(p=>p.traces.length)
-const phases=[...(cpuSupply.length?[{name:"CPU memory supply",index:0,traces:cpuSupply}]:[]),...later.map((p,i)=>({name:p.name+" supply fanout",index:ddrPhaseIndex+1+i,traces:p.traces}))]
+const phases=[...(firstGround.length?[{name:"DDR ground fanout",index:0,traces:firstGround}]:[]),...(cpuSupply.length?[{name:"CPU memory supply",index:Number(firstGround.length>0),traces:cpuSupply}]:[]),...later.map((p,i)=>({name:p.name+" supply fanout",index:ddrPhaseIndex+1+i,traces:p.traces}))]
 export const firstSignalPhaseIndex=ddrPhaseIndex+1+later.length
 export function IcePiPowerFanout(){
  return <>{phases.map(p=><Fragment key={p.index}>
