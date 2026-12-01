@@ -1,4 +1,4 @@
-name: Inspect the common high-density failure on two cold full-board I/O schedules
+name: Check direct pad-to-pad routing on the ordinary connections where the capacity mesh stops
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,43 +6,54 @@ permissions:
   contents: read
   actions: read
 jobs:
-  processor:
+  route:
     runs-on: ubuntu-latest
-    timeout-minutes: 56
+    timeout-minutes: 95
     strategy:
       fail-fast: false
       matrix:
-        mode: [main, original-identity, immutable-copper]
-        board: [processor-first, peripherals-first]
+        include:
+          - {sample: hdmi, artifact: native-io-with-controller-and-ddr-processor-first, run: 46643141978}
+          - {sample: wireless, artifact: native-io-with-controller-and-ddr-peripherals-first, run: 46643141978}
+          - {sample: remaining, artifact: fresh-interface-groups, run: 46622052070}
     env:
-      MODE: ${{ matrix.mode }}
-      BOARD: ${{ matrix.board }}
+      SAMPLE: ${{ matrix.sample }}
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
+        with: {persist-credentials: false}
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
-          path: autorouter
+          repository: tscircuit/bus-lanes-solver
+          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
+          path: bus-solver
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
+        with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: native-io-with-controller-and-ddr-${{ matrix.board }}
-          run-id: 46643141978
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
           github-token: ${{ github.token }}
           path: fresh
-      - working-directory: autorouter
-        run: |
-          bun install --frozen-lockfile
-          cp ../scripts/check-icepi-processor-ports.ts scripts/
-          if [ "$MODE" = original-identity ]; then python3 ../scripts/keep-saved-copper-identity.py; fi
-          timeout 48m bun scripts/check-icepi-processor-ports.ts
+      - uses: actions/download-artifact@v4
+        if: matrix.sample == 'remaining'
+        with:
+          name: automatic-interface-split-dense-first
+          run-id: 46635838323
+          github-token: ${{ github.token }}
+          path: checkpoint
+      - uses: actions/download-artifact@v4
+        with:
+          name: latest-tested-router
+          run-id: 46638957988
+          github-token: ${{ github.token }}
+          path: packages
+      - working-directory: bus-solver
+        run: bun install --frozen-lockfile
+      - run: npm install --no-audit --no-fund --no-save ./packages/tscircuit-capacity-autorouter-*.tgz
+      - run: timeout 80m bun scripts/try-ordinary-terminal-paths.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shared-failed-node-${{ matrix.board }}-${{ matrix.mode }}
+          name: ordinary-real-pads-${{ matrix.sample }}
           path: calculated
-          if-no-files-found: ignore
