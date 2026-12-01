@@ -1,4 +1,4 @@
-name: Reserve trapped processor and storage pads and check the full TSX netlist
+name: Route between physical conductors on multiple layers and enforce board connectivity after every refill
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,132 +6,38 @@ permissions:
   contents: read
   actions: read
 jobs:
-  connect:
+  ground:
     strategy:
       fail-fast: false
       matrix:
-        specimen: [open-package-pads]
+        mode: [planes,other-open-nets]
+    env: {MODE: '${{ matrix.mode }}'}
     runs-on: ubuntu-24.04
-    timeout-minutes: 115
+    timeout-minutes: 160
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          repository: tscircuit/checks
-          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
-          path: checks
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/copper-pour-solver
-          ref: c019580a2d104fd0087625c4b23114e51cae3453
-          path: pours
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
+          name: native-ordinary-local-repair-accessible-memory
+          run-id: 46699652772
+          github-token: ${{ github.token }}
+          path: native
       - uses: actions/download-artifact@v4
         with:
           name: cold-whole-board-memory-and-io-cpu-supply
           run-id: 46646497447
           github-token: ${{ github.token }}
           path: fresh
-      - uses: actions/download-artifact@v4
-        with:
-          name: ordinary-local-repair-accessible-memory
-          run-id: 46699652772
-          github-token: ${{ github.token }}
-          path: previous
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/via-stitch-solver
-          ref: 64f2ac7781b795bdc0d74ba411988e60767fa653
-          path: stitch
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bga-escape-routing-solver
-          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
-          path: bga
-          persist-credentials: false
-      - working-directory: bga
-        run: |
-          bun install --frozen-lockfile
-          sed -i 's/const maxSteps = 3 \* cellsPerBallPitch/const maxSteps = Math.max(grid.columns, grid.rows) * Math.SQRT2/' lib/bga-escape-routing/findTerminalEscape.ts
-      - working-directory: pours
-        run: bun install --frozen-lockfile
-      - working-directory: stitch
-        run: bun install --frozen-lockfile
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - uses: actions/download-artifact@v4
-        with:
-          name: layer-constrained-and-pad-access-ddr-keep-signal-access
-          run-id: 46696784616
-          github-token: ${{ github.token }}
-          path: model
-      - uses: actions/download-artifact@v4
-        with: {name: native-ordinary-local-repair-accessible-memory, run-id: 46699652772, github-token: '${{ github.token }}', path: native-previous}
-      - run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import json,gzip
-          nets=json.loads(gzip.decompress(Path("circuits/icepi-sbc.json.gz").read_bytes()))["nets"]
-          pairs=json.loads(Path("native-previous/drc.json").read_text())["unconnected_items"]
-          names=[n["name"] for n in nets if any("["+n["name"]+"]" in i["description"] for pair in pairs for i in pair["items"])]
-          Path("open-names.json").write_text(json.dumps(names))
-          PY
-      - working-directory: checks
-        run: |
-          bun install --frozen-lockfile
-          bun ../scripts/restore-unique-generated-trace-ids.ts
-          mkdir -p scripts
-          cp ../scripts/refill-generated-copper-for-stitching.ts scripts/
-          bun scripts/refill-generated-copper-for-stitching.ts
-          python3 ../scripts/expose-segment-roots.py
-          cp ../scripts/prepare-joined-copper-components.ts scripts/
-          bun scripts/prepare-joined-copper-components.ts
-      - run: bun scripts/reserve-unreached-pad-escapes.ts
-      - working-directory: checks
-        run: |
-          bun scripts/refill-generated-copper-for-stitching.ts
-          bun scripts/prepare-joined-copper-components.ts
-      - run: timeout 90m bun scripts/route-from-all-reachable-package-pins.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: 'board-with-early-cpu-pad-escapes', path: next}
       - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
-          mkdir -p native
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          sudo apt-get -o Acquire::Retries=4 install --no-install-recommends -y kicad python3-shapely python3-scipy
+          rm -f native/cm0.kicad_dru
           curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          cp model/input.json.gz fresh/phase-1-input.json.gz
-          /usr/bin/python3 scripts/check-pure-tsx-board.py
-          /usr/bin/python3 scripts/measure-native-project-ddr.py
+          /usr/bin/python3 -u scripts/check-each-refilled-net.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: 'native-board-with-early-cpu-pad-escapes', path: native}
+        with:
+          name: 'connected-physical-islands-${{ matrix.mode }}'
+          path: native
 
-  netlist:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    env: {MEMORY_SUPPLIES: cpu-supply}
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
-      - uses: actions/download-artifact@v4
-        with: {name: cold-whole-board-memory-and-io-cpu-supply, run-id: 46646497447, github-token: '${{ github.token }}', path: fresh}
-      - run: |
-          echo '{"private":true,"type":"module","dependencies":{"tscircuit":"0.0.3306","react":"19.1.0","@tscircuit/math-utils":"0.0.39","circuit-json-to-connectivity-map":"latest"}}' > package.json
-          bun install
-          ARCHIVE=fresh/circuit.json.gz bun scripts/audit-all-declared-pad-memberships.tsx
-          bun scripts/audit-all-declared-pad-memberships.tsx
