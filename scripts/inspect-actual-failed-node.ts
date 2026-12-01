@@ -31,6 +31,11 @@ function inspect(node,width){
  console.log("ACTUAL_NODE_PADS",JSON.stringify(near).slice(0,6000))
  console.log("ACTUAL_NODE_TRACES",JSON.stringify(copper).slice(0,9000))
  save("local-copper-"+node.capacityMeshNodeId,{node,near,copper})
+ const gates=p.map(p=>{
+   const vias=srj.traces.flatMap(t=>t.route.filter(q=>q.route_type==="via").map(q=>({net:t.connection_name,id:t.pcb_trace_id,x:q.x,y:q.y,gap:Math.hypot(q.x-p.x,q.y-p.y)-(q.via_diameter??srj.minViaPadDiameter)/2-width/2}))).toSorted((a,b)=>a.gap-b.gap).slice(0,2)
+   return {n:p.connectionName,z:p.z,x:p.x,y:p.y,vias}
+ })
+ console.log("PORT_DRILL_GAPS",JSON.stringify(gates).slice(0,7500))
  console.log("TERMINAL_NETS",JSON.stringify(p.map(t=>[t.connectionName,label(t.rootConnectionName??t.connectionName)])))
  save("node-"+node.capacityMeshNodeId,node)
 }
