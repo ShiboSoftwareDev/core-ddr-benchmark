@@ -17,4 +17,27 @@ s=s[:pos]+'''  // A terminal escape can land past several short points on the mo
   }
 
 '''+s[pos:]
+pos=s.index("  route.route = movedRoute",start)
+s=s[:pos]+'''  if (hasRetracedCopper(movedRoute) && !hasRetracedCopper(originalPoints)) return false
+'''+s[pos:]
+s=s[:start]+'''const hasRetracedCopper = (points: MutableRoute["route"]) => {
+  for (let i=1;i<points.length;i++){
+    const a=points[i-1]!,b=points[i]!
+    if (a.z!==b.z||a.toNextSegmentType)continue
+    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)
+    if(len<1e-7)continue
+    for(let j=1;j<i;j++){
+      const c=points[j-1]!,d=points[j]!
+      if(a.z!==c.z||c.z!==d.z||c.toNextSegmentType)continue
+      if(Math.abs((c.x-a.x)*dy-(c.y-a.y)*dx)>1e-7*len ||
+          Math.abs((d.x-a.x)*dy-(d.y-a.y)*dx)>1e-7*len)continue
+      const u=((c.x-a.x)*dx+(c.y-a.y)*dy)/len
+      const v=((d.x-a.x)*dx+(d.y-a.y)*dy)/len
+      if(Math.min(len,Math.max(u,v))-Math.max(0,Math.min(u,v))>1e-6)return true
+    }
+  }
+  return false
+}
+
+'''+s[start:]
 p.write_text(s)
