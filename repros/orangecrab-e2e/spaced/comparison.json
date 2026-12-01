@@ -1,0 +1,455 @@
+{
+  "tscircuit": "0.0.3306",
+  "fixtureCommit": "1c0d1027f7619fab330de6bf7e374d97b92f6738",
+  "archivedPlacementCommit": "a3679559d6027aea2c441c1078853d58925d3a12",
+  "hardwareCommit": "c511d569fe2af39467041f888bc231020f40c6ac",
+  "existingFixPackages": "https://github.com/ShiboSoftwareDev/core-ddr-benchmark/actions/runs/46698674123/artifacts/15514249799",
+  "footprints": 163,
+  "padsAndMechanicalHoles": 893,
+  "nets": 170,
+  "multiTerminalNets": 152,
+  "ddrSignalNets": 50,
+  "nativeOutlineMm": [
+    50.8,
+    22.86
+  ],
+  "archivedBeforeSpacingOutlineMm": [
+    70.8,
+    45.12
+  ],
+  "spacedOutlineMm": [
+    90.69536553936119,
+    75.96944443027284
+  ],
+  "movedFootprints": [
+    "D1",
+    "D2",
+    "J1",
+    "J2",
+    "J6",
+    "R22",
+    "R23",
+    "R24",
+    "R4",
+    "R7",
+    "R8",
+    "SW1"
+  ],
+  "decision": "Use the spaced layout with the archived DDR-first routing phases. All 50 DDR signal nets have continuous copper.",
+  "cases": [
+    {
+      "layout": "native FPGA-first fixture",
+      "packages": "existing fixes",
+      "phaseSequence": [
+        {
+          "solver": "fanout",
+          "connections": 273,
+          "obstacles": 1592,
+          "preloaded": 0
+        }
+      ],
+      "initialCopper": {
+        "traces": 0,
+        "vias": 0,
+        "preloaded": 0
+      },
+      "boardNetsConnected": 3,
+      "ddrNetsConnected": 0,
+      "pcbTraces": 0,
+      "pcbVias": 0,
+      "freshPours": 52,
+      "fanoutBest": {
+        "routed": 194,
+        "requested": 273
+      },
+      "firstReportedFailedNet": null,
+      "lastPhase": "fanout",
+      "ddrTiming": null,
+      "physicalChecks": {
+        "routing": 1,
+        "overlap": 0,
+        "padTrace": 0,
+        "viaTrace": 0,
+        "viaPad": 0,
+        "viaSpacing": 0,
+        "contiguous": 0,
+        "viaInPad": 0,
+        "holeTrace": 0
+      },
+      "elapsedMs": 468372
+    },
+    {
+      "layout": "spaced placement with identical FPGA-first routing and native pours",
+      "packages": "existing fixes",
+      "phaseSequence": [
+        {
+          "solver": "fanout",
+          "connections": 273,
+          "obstacles": 1592,
+          "preloaded": 0
+        }
+      ],
+      "initialCopper": {
+        "traces": 0,
+        "vias": 0,
+        "preloaded": 0
+      },
+      "boardNetsConnected": 3,
+      "ddrNetsConnected": 0,
+      "pcbTraces": 0,
+      "pcbVias": 0,
+      "freshPours": 49,
+      "fanoutBest": {
+        "routed": 190,
+        "requested": 273
+      },
+      "firstReportedFailedNet": null,
+      "lastPhase": "fanout",
+      "ddrTiming": {
+        "met": 0,
+        "exceeded": 0,
+        "incomplete": 10
+      },
+      "physicalChecks": {
+        "routing": 1,
+        "overlap": 0,
+        "padTrace": 0,
+        "viaTrace": 0,
+        "viaPad": 0,
+        "viaSpacing": 0,
+        "contiguous": 0,
+        "viaInPad": 0,
+        "holeTrace": 0
+      },
+      "elapsedMs": 556276
+    },
+    {
+      "layout": "DDR-first with the pre-spacing layout and original peripheral positions",
+      "packages": "existing fixes",
+      "phaseSequence": [
+        {
+          "name": "byte0",
+          "solver": "bus_lanes",
+          "connections": 8,
+          "obstacles": 1050,
+          "preloaded": 0,
+          "outputTraces": 8
+        },
+        {
+          "name": "byte1",
+          "solver": "bus_lanes",
+          "connections": 8,
+          "obstacles": 1050,
+          "preloaded": 8,
+          "outputTraces": 16
+        },
+        {
+          "name": "remaining",
+          "solver": "tscircuit",
+          "connections": 34,
+          "obstacles": 1050,
+          "preloaded": 16
+        }
+      ],
+      "initialCopper": {
+        "traces": 0,
+        "vias": 0,
+        "preloaded": 0
+      },
+      "boardNetsConnected": 16,
+      "ddrNetsConnected": 16,
+      "pcbTraces": 16,
+      "pcbVias": 32,
+      "freshPours": 0,
+      "fanoutBest": null,
+      "firstReportedFailedNet": "RAM_LDM",
+      "lastPhase": "remaining",
+      "ddrTiming": {
+        "met": 0,
+        "exceeded": 0,
+        "incomplete": 10
+      },
+      "physicalChecks": {
+        "routing": 1,
+        "overlap": 0,
+        "padTrace": 0,
+        "viaTrace": 0,
+        "viaPad": 0,
+        "viaSpacing": 0,
+        "contiguous": 0,
+        "viaInPad": 0,
+        "holeTrace": 0
+      },
+      "elapsedMs": 65873
+    },
+    {
+      "layout": "spaced DDR-first fixture",
+      "packages": "published",
+      "phaseSequence": [
+        {
+          "name": "byte0",
+          "solver": "bus_lanes",
+          "connections": 8,
+          "obstacles": 1050,
+          "preloaded": 0,
+          "outputTraces": 8
+        },
+        {
+          "name": "byte1",
+          "solver": "bus_lanes",
+          "connections": 8,
+          "obstacles": 1050,
+          "preloaded": 8,
+          "outputTraces": 16
+        },
+        {
+          "name": "remaining",
+          "solver": "tscircuit",
+          "connections": 34,
+          "obstacles": 1050,
+          "preloaded": 16,
+          "outputTraces": 52
+        },
+        {
+          "name": "other_signals",
+          "solver": "tscircuit",
+          "connections": 93,
+          "obstacles": 1050,
+          "preloaded": 52
+        }
+      ],
+      "initialCopper": {
+        "traces": 0,
+        "vias": 0,
+        "preloaded": 0
+      },
+      "boardNetsConnected": 50,
+      "ddrNetsConnected": 50,
+      "pcbTraces": 52,
+      "pcbVias": 106,
+      "freshPours": 0,
+      "fanoutBest": null,
+      "firstReportedFailedNet": "ECP5_VREF",
+      "lastPhase": "other_signals",
+      "ddrTiming": {
+        "met": 0,
+        "exceeded": 10,
+        "incomplete": 0
+      },
+      "physicalChecks": {
+        "routing": 1,
+        "overlap": 0,
+        "padTrace": 0,
+        "viaTrace": 0,
+        "viaPad": 1,
+        "viaSpacing": 0,
+        "contiguous": 0,
+        "viaInPad": 0,
+        "holeTrace": 0
+      },
+      "elapsedMs": 235383,
+      "connectedNativeNets": [
+        "RAM_A1",
+        "RAM_A3",
+        "RAM_A2",
+        "RAM_A7",
+        "RAM_A4",
+        "RAM_A5",
+        "RAM_A6",
+        "RAM_A8",
+        "RAM_A10",
+        "RAM_A11",
+        "RAM_A12",
+        "RAM_A9",
+        "RAM_A0",
+        "RAM_CS#",
+        "RAM_D8",
+        "RAM_D15",
+        "RAM_D9",
+        "RAM_D10",
+        "RAM_D1",
+        "RAM_D3",
+        "RAM_D12",
+        "RAM_D11",
+        "RAM_D2",
+        "RAM_D4",
+        "RAM_D5",
+        "RAM_D13",
+        "RAM_D14",
+        "RAM_D0",
+        "RAM_D6",
+        "RAM_D7",
+        "RAM_RESET#",
+        "RAM_BA1",
+        "RAM_BA2",
+        "RAM_BA0",
+        "RAM_WE#",
+        "RAM_CKE",
+        "RAM_CAS#",
+        "RAM_ODT",
+        "RAM_RAS#",
+        "RAM_LDM",
+        "RAM_UDM",
+        "RAM_UDQS+",
+        "RAM_UDQS-",
+        "RAM_LDQS+",
+        "RAM_LDQS-",
+        "RAM_CK+",
+        "RAM_CK-",
+        "RAM_A15",
+        "RAM_A13",
+        "RAM_A14"
+      ],
+      "viaPadFindings": [
+        "Via unnamed via and pad U9.NATIVE_21 are too close (clearance: 0.075mm, minimum: 0.089mm)"
+      ],
+      "timingMarginsMm": {
+        "DDR3_CTRL_LM1.0": -15.803567540743998,
+        "DDR3_DQS0_LM1.0": -7.811778264036146,
+        "DDR3_DQS1_LM1.0": -12.686942698166193,
+        "U4 byte0 DQ/DM to DQS (\u00a79.2)": -12.459944719160791,
+        "U4 DQS0 pair (\u00a79.7)": -9.482339337627542,
+        "U4 byte1 DQ/DM to DQS (\u00a79.2)": -10.025494403316706,
+        "U4 DQS1 pair (\u00a79.7)": -0.6160277214429608,
+        "U4 clock pair (\u00a79.11)": -5.619419450101736,
+        "U4 inter-byte DQS (\u00a79.9)": -7.196339337627541,
+        "U4 address/command to CK (\u00a79.10)": -19.451316382487555
+      }
+    },
+    {
+      "layout": "spaced DDR-first fixture",
+      "packages": "existing fixes",
+      "phaseSequence": [
+        {
+          "name": "byte0",
+          "solver": "bus_lanes",
+          "connections": 8,
+          "obstacles": 1050,
+          "preloaded": 0,
+          "outputTraces": 8
+        },
+        {
+          "name": "byte1",
+          "solver": "bus_lanes",
+          "connections": 8,
+          "obstacles": 1050,
+          "preloaded": 8,
+          "outputTraces": 16
+        },
+        {
+          "name": "remaining",
+          "solver": "tscircuit",
+          "connections": 34,
+          "obstacles": 1050,
+          "preloaded": 16,
+          "outputTraces": 52
+        },
+        {
+          "name": "other_signals",
+          "solver": "tscircuit",
+          "connections": 93,
+          "obstacles": 1050,
+          "preloaded": 52
+        }
+      ],
+      "initialCopper": {
+        "traces": 0,
+        "vias": 0,
+        "preloaded": 0
+      },
+      "boardNetsConnected": 50,
+      "ddrNetsConnected": 50,
+      "pcbTraces": 52,
+      "pcbVias": 106,
+      "freshPours": 0,
+      "fanoutBest": null,
+      "firstReportedFailedNet": "IO_1",
+      "lastPhase": "other_signals",
+      "ddrTiming": {
+        "met": 0,
+        "exceeded": 10,
+        "incomplete": 0
+      },
+      "physicalChecks": {
+        "routing": 1,
+        "overlap": 0,
+        "padTrace": 0,
+        "viaTrace": 0,
+        "viaPad": 1,
+        "viaSpacing": 0,
+        "contiguous": 0,
+        "viaInPad": 0,
+        "holeTrace": 0
+      },
+      "elapsedMs": 766904,
+      "connectedNativeNets": [
+        "RAM_A1",
+        "RAM_A3",
+        "RAM_A2",
+        "RAM_A7",
+        "RAM_A4",
+        "RAM_A5",
+        "RAM_A6",
+        "RAM_A8",
+        "RAM_A10",
+        "RAM_A11",
+        "RAM_A12",
+        "RAM_A9",
+        "RAM_A0",
+        "RAM_CS#",
+        "RAM_D8",
+        "RAM_D15",
+        "RAM_D9",
+        "RAM_D10",
+        "RAM_D1",
+        "RAM_D3",
+        "RAM_D12",
+        "RAM_D11",
+        "RAM_D2",
+        "RAM_D4",
+        "RAM_D5",
+        "RAM_D13",
+        "RAM_D14",
+        "RAM_D0",
+        "RAM_D6",
+        "RAM_D7",
+        "RAM_RESET#",
+        "RAM_BA1",
+        "RAM_BA2",
+        "RAM_BA0",
+        "RAM_WE#",
+        "RAM_CKE",
+        "RAM_CAS#",
+        "RAM_ODT",
+        "RAM_RAS#",
+        "RAM_LDM",
+        "RAM_UDM",
+        "RAM_UDQS+",
+        "RAM_UDQS-",
+        "RAM_LDQS+",
+        "RAM_LDQS-",
+        "RAM_CK+",
+        "RAM_CK-",
+        "RAM_A15",
+        "RAM_A13",
+        "RAM_A14"
+      ],
+      "viaPadFindings": [
+        "Via unnamed via and pad U9.NATIVE_21 are too close (clearance: 0.075mm, minimum: 0.089mm)"
+      ],
+      "timingMarginsMm": {
+        "DDR3_CTRL_LM1.0": -15.088708842125012,
+        "DDR3_DQS0_LM1.0": -7.232785791145027,
+        "DDR3_DQS1_LM1.0": -12.686942698166193,
+        "U4 byte0 DQ/DM to DQS (\u00a79.2)": -15.445134107793688,
+        "U4 DQS0 pair (\u00a79.7)": -12.33918495952352,
+        "U4 byte1 DQ/DM to DQS (\u00a79.2)": -10.025494403316706,
+        "U4 DQS1 pair (\u00a79.7)": -0.38433081088838206,
+        "U4 clock pair (\u00a79.11)": -5.619419450101736,
+        "U4 inter-byte DQS (\u00a79.9)": -10.05318495952352,
+        "U4 address/command to CK (\u00a79.10)": -18.73645768386857
+      }
+    }
+  ],
+  "otherSignalsInputSha256": "c3f18d04d43fafba0e5998d8ab47022d0d209f4796909452301bd98d94ab00ed"
+}
