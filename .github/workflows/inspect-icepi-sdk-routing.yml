@@ -1,4 +1,4 @@
-name: Route the H3 storage fanout and DDR through the complete TSX
+name: Test fanout phase ownership and the H3 storage handoff from TSX
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,7 +6,103 @@ permissions:
   contents: read
   actions: read
 jobs:
-  route:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/core
+          ref: 5a63088923952a66607b97bce64cbf93e88a5189
+          path: core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/fanout-solver
+          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
+          path: fanout
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - working-directory: fanout
+        run: |
+          bun install --frozen-lockfile
+          bun test tests/icepi-emmc-plane-site.test.ts
+          mkdir -p ../packages
+          npm pack --pack-destination ../packages --silent
+      - working-directory: core
+        name: Build Core with the plane fanout solver
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
+          const manifest = JSON.parse(readFileSync("package.json","utf8"))
+          manifest.overrides = { ...manifest.overrides, rollup: "4.44.1" }
+          manifest.devDependencies["@tscircuit/fanout-solver"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-fanout-solver-"))
+          writeFileSync("package.json", JSON.stringify(manifest))
+          JS
+          bun install
+          python3 - <<'PY'
+          from pathlib import Path
+          file=Path("lib/components/primitive-components/Breakout/create-implicit-breakout-point-solver-input.ts")
+          src=file.read_text()
+          start=src.index("const getImplicitBreakoutSolverBuses = ")
+          before="    if (bus.getSubcircuit().subcircuit_id !== subcircuitId) continue"
+          where=src.index(before,start)+len(before)
+          file.write_text(src[:where]+"\n    if (bus._parsedProps.routingPhaseIndex !== undefined) continue"+src[where:])
+          PY
+          bun test tests/features/autoroutingphase-bus-routing-phase.test.tsx tests/breakout/custom-implicit-breakout-point-solver.test.tsx
+          bun run build
+          npm pack --pack-destination ../packages --silent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-implicit-fanout
+          path: packages/*.tgz
+  regional:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: latest-tested-router
+          run-id: 46606102674
+          github-token: ${{ github.token }}
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-implicit-fanout
+          path: core-package
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3305", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fresh-bga-board
+          path: routing-results
+  storage:
     strategy:
       fail-fast: false
       matrix:
@@ -51,6 +147,7 @@ jobs:
           JS
           bun install
           sha256sum packages/*.tgz
+      - run: cp scripts/icepi-storage-experiment.tsx circuits/icepi-sbc.tsx
       - name: Render the full production TSX from empty copper
         run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
       - uses: actions/upload-artifact@v4
@@ -58,37 +155,3 @@ jobs:
         with:
           name: fresh-full-board-${{ matrix.order }}
           path: routing-results
-  power-access:
-    strategy:
-      fail-fast: false
-      matrix:
-        order: [preserve, failed-first]
-    env:
-      ORDER: ${{ matrix.order }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 22
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: fresh-full-board-ddr-first
-          run-id: 46610129023
-          github-token: ${{ github.token }}
-          path: fresh
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - working-directory: fanout
-        run: bun install --frozen-lockfile
-      - run: bun scripts/inspect-icepi-plane-access.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: power-access-${{ matrix.order }}
-          path: calculated

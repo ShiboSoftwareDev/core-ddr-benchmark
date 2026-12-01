@@ -3,7 +3,7 @@ import { isPointInsidePolygon } from "@tscircuit/math-utils"
 import { icePiSbcLayout } from "./icepi-sbc-source"
 
 const { parts, nets, pours } = icePiSbcLayout
-const planeNets = Object.fromEntries(
+export const planeNets = Object.fromEntries(
   (["inner1", "inner2"] as const).map(layer => [
     layer, [...new Set(pours.filter(pour => pour.layer === layer).map(pour => pour.selectorName))],
   ]),
