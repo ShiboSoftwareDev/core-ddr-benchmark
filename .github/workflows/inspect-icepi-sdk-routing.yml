@@ -1,119 +1,21 @@
-name: Keep existing package exits occupied while negotiating ordinary traces
+name: Pause the previous iCE Pi routing experiments
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
-permissions:
-  contents: read
-  actions: read
+permissions: {}
 jobs:
-  connect:
-    strategy:
-      fail-fast: false
-      matrix:
-        specimen: [retain-approaches, distinct-sites]
-    env: {APPROACH_MODE: '${{ matrix.specimen }}'}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 115
+  pause:
+    runs-on: ubuntu-latest
+    permissions: {actions: write}
     steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/checks
-          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
-          path: checks
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/copper-pour-solver
-          ref: c019580a2d104fd0087625c4b23114e51cae3453
-          path: pours
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
-      - uses: actions/download-artifact@v4
-        with:
-          name: cold-whole-board-memory-and-io-cpu-supply
-          run-id: 46646497447
-          github-token: ${{ github.token }}
-          path: fresh
-      - uses: actions/download-artifact@v4
-        with:
-          name: ordinary-local-repair-accessible-memory
-          run-id: 46699652772
-          github-token: ${{ github.token }}
-          path: previous
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/via-stitch-solver
-          ref: 64f2ac7781b795bdc0d74ba411988e60767fa653
-          path: stitch
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bga-escape-routing-solver
-          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
-          path: bga
-          persist-credentials: false
-      - working-directory: bga
+      - name: Stop the previous routing runs on this benchmark branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          bun install --frozen-lockfile
-          sed -i 's/const maxSteps = 3 \* cellsPerBallPitch/const maxSteps = Math.max(grid.columns, grid.rows) * Math.SQRT2/' lib/bga-escape-routing/findTerminalEscape.ts
-      - working-directory: pours
-        run: bun install --frozen-lockfile
-      - working-directory: stitch
-        run: bun install --frozen-lockfile
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - uses: actions/download-artifact@v4
-        with:
-          name: native-ordinary-local-repair-accessible-memory
-          run-id: 46699652772
-          github-token: ${{ github.token }}
-          path: native-previous
-      - uses: actions/download-artifact@v4
-        with:
-          name: routed-ddr-after-copper-contacts-nominal-contact
-          run-id: 46681425750
-          github-token: ${{ github.token }}
-          path: model
-      - run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import json,gzip
-          names={n["name"] for n in json.loads(gzip.decompress(Path("circuits/icepi-sbc.json.gz").read_bytes()))["nets"]}
-          opened={n for p in json.loads(Path("native-previous/drc.json").read_text())["unconnected_items"] for item in p["items"] for n in names if "["+n+"]" in item.get("description","")}
-          print("OPEN_ON_GENERATED_COPPER",sorted(opened))
-          Path("open-names.json").write_text(json.dumps(sorted(opened)))
-          PY
-      - working-directory: checks
-        run: |
-          bun install --frozen-lockfile
-          mkdir -p scripts
-          bun ../scripts/restore-unique-generated-trace-ids.ts
-          cp ../scripts/refill-generated-copper-for-stitching.ts scripts/
-          bun scripts/refill-generated-copper-for-stitching.ts
-          python3 ../scripts/expose-segment-roots.py
-          cp ../scripts/prepare-joined-copper-components.ts scripts/
-          bun scripts/prepare-joined-copper-components.ts
-      - run: timeout 85m bun scripts/negotiate-with-preserved-terminal-copper.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: 'negotiated-pad-approaches-${{ matrix.specimen }}', path: next}
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
-          mkdir -p native
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          /usr/bin/python3 scripts/check-pure-tsx-board.py
-          /usr/bin/python3 scripts/measure-native-project-ddr.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: 'native-negotiated-pad-approaches-${{ matrix.specimen }}', path: native}
+          for id in 46704874468 46704183638 46698674123 46696784616 46689116960 46686248394 46683092129 46678349699 46671534297; do
+            state=$(gh api "repos/$REPO/actions/runs/$id" --jq .status)
+            if [ "$state" != completed ]; then
+              gh api --method POST "repos/$REPO/actions/runs/$id/force-cancel" --silent || gh run cancel "$id" -R "$REPO"
+            fi
+          done
