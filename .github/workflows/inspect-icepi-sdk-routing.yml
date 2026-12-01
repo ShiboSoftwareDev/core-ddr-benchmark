@@ -1,4 +1,4 @@
-name: Test whether DDR can replan around generated supply escapes on the same placement
+name: Route all supply fanouts and DDR in the full SDK with canonical saved vias
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,50 +6,113 @@ permissions:
   contents: read
   actions: read
 jobs:
-  measure:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 38
-    strategy:
-      fail-fast: false
-      matrix:
-        copper: [bank, all]
-    env:
-      ESCAPES: ${{ matrix.copper }}
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/tscircuit-autorouter
+          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
+          path: autorouter
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: tscircuit/bus-lanes-solver
           ref: 23efe688dcfe107e503b961fa13cd66f63c8f03e
           path: bus-solver
           persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - working-directory: bus-solver
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+          mkdir -p ../packages
+          npm pack --pack-destination ../packages --silent
+      - name: Apply the named-path integration and retain exact drill coordinates
+        working-directory: autorouter
+        run: |
+          git apply ../scripts/icepi-router-integration.patch
+          git apply ../scripts/icepi-preload-via.patch
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/AutoroutingPipelineSolver9_PreloadedTraceGraph.ts")
+          s=p.read_text()
+          old="    this.opts = { ...opts }"
+          assert s.count(old)==1
+          p.write_text(s.replace(old,"    this.opts = { strictFixedCopperClearance: Boolean(srj.traces?.length), ...opts }"))
+          PY
+      - name: Build the autorouter with the tested solver
+        working-directory: autorouter
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
+          const manifest = JSON.parse(readFileSync("package.json", "utf8"))
+          const tarball = readdirSync("../packages").find((name) => name.startsWith("tscircuit-bus-lanes-solver-"))
+          manifest.devDependencies["@tscircuit/bus-lanes-solver"] = "file:../packages/" + tarball
+          writeFileSync("package.json", JSON.stringify(manifest))
+          JS
+          bun install
+          bun test tests/features/pipeline9-through-obstacle-hd-reconstruction.test.ts tests/features/pipeline9-joint-drc-repair-metadata.test.ts tests/repro/pipeline9-explicit-width-terminal-pairs.test.ts tests/solvers/explicit-width-path-cycle.test.ts tests/solvers/partial-path-bus-width.test.ts tests/features/pipeline9-joint-drc-repair-stages.test.ts tests/features/pipeline9-repair-result-selection.test.ts
+          bun run build
+          mkdir -p ../latest
+          npm pack --pack-destination ../latest --silent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: latest-tested-router
+          path: latest/*.tgz
+  route:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [plane-first]
+    env:
+      ICEPI_PHASE_ORDER: ${{ matrix.order }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
       - uses: actions/download-artifact@v4
         with:
-          name: icepi-integrated-stack
-          run-id: 46598711589
-          github-token: ${{ github.token }}
-          path: captured
+          name: latest-tested-router
+          path: packages
       - uses: actions/download-artifact@v4
         with:
-          name: bus-repair-single-group-repair
-          run-id: 46610389398
-          github-token: ${{ github.token }}
-          path: ddr
-      - uses: actions/download-artifact@v4
-        with:
-          name: fresh-full-board-plane-first
+          name: core-plane-fanout
           run-id: 46610129023
           github-token: ${{ github.token }}
-          path: fanouts
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - run: bun scripts/check-icepi-future-power-access.ts
+          path: core-package
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3305", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 105m bun scripts/inspect-icepi-sdk-routing.tsx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: jointly-planned-ddr-${{ matrix.copper }}
-          path: candidate
-          if-no-files-found: ignore
+          name: fresh-full-board-${{ matrix.order }}
+          path: routing-results

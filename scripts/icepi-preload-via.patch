@@ -1,0 +1,32 @@
+diff --git a/lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/Pipeline9JointDrcRepairSolver.ts b/lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/Pipeline9JointDrcRepairSolver.ts
+--- a/lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/Pipeline9JointDrcRepairSolver.ts
++++ b/lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/Pipeline9JointDrcRepairSolver.ts
+@@ -266,16 +266,14 @@
+     const previousEnd = route.at(-1)!
+-    if (section.route[0] && pointsAreEqual(previousEnd, section.route[0])) {
+-      route.push(...section.route.slice(1))
+-      continue
+-    }
+-    if (
+-      section.route.at(-1) &&
+-      pointsAreEqual(previousEnd, section.route.at(-1)!)
+-    ) {
+-      route.push(...section.route.slice(0, -1).reverse())
+-      continue
+-    }
+-    throw new Error(
+-      `Pipeline9 cannot reconnect preloaded trace "${trace.pcb_trace_id}" for exact repair`,
+-    )
++    const forward = pointsAreEqual(previousEnd, section.route[0]!)
++    const points = forward ? section.route : section.route.toReversed()
++    if (!pointsAreEqual(previousEnd, points[0]!)) {
++      throw new Error(
++        `Pipeline9 cannot reconnect preloaded trace "${trace.pcb_trace_id}" for exact repair`,
++      )
++    }
++    // Near-coincident endpoints still have a lead on this layer. Keeping it
++    // preserves the actual drill center when the next section changes layers.
++    const first = points[0]!
++    const duplicate = previousEnd.x === first.x && previousEnd.y === first.y
++    route.push(...(duplicate ? points.slice(1) : points))
+   }
