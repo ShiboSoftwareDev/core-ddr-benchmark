@@ -1,4 +1,4 @@
-name: Compare the two generated DDR layouts against the storage copper and timing rules
+name: Route the physical memory and storage connections across BGA boundaries
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,53 +6,55 @@ permissions:
   contents: read
   actions: read
 jobs:
-  measure:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+  regional:
     strategy:
       fail-fast: false
       matrix:
-        variant: [after-storage, separate-ddr]
+        mode: [memory-and-storage, emmc]
     env:
-      VARIANT: ${{ matrix.variant }}
+      ICEPI_FANOUT: ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/checkout@v4
         with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 23efe688dcfe107e503b961fa13cd66f63c8f03e
-          path: bus-solver
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: storage-ddr-length-input
-          run-id: 46622589450
-          github-token: ${{ github.token }}
-          path: captured
       - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
+        with:
+          bun-version: 1.4.2
       - uses: actions/download-artifact@v4
         with:
-          name: bus-repair-single-group-repair
-          run-id: 46610389398
+          name: latest-tested-router
+          run-id: 46616321426
           github-token: ${{ github.token }}
-          path: ddr
-      - working-directory: bus-solver
-        run: |
-          bun install --frozen-lockfile
-          bunx biome format --write ../scripts/replan-carrier-group-finite.ts
-          node -e 'console.log("BUS_FORMATTED",require("fs").readFileSync("../scripts/replan-carrier-group-finite.ts").toString("base64"))'
-      - run: bun scripts/score-icepi-storage-handoff.ts
-      - uses: actions/upload-artifact@v4
+          path: packages
+      - uses: actions/download-artifact@v4
         with:
-          name: starting-geometry-${{ matrix.variant }}
-          path: starting/
-      - if: matrix.variant == 'separate-ddr'
-        run: bun scripts/solve-from-clearance-audited-seed.ts
+          name: core-implicit-fanout
+          run-id: 46614161843
+          github-token: ${{ github.token }}
+          path: core-package
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3305", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: storage-based-${{ matrix.variant }}
-          path: candidate
-          if-no-files-found: ignore
+          name: physical-bga-${{ matrix.mode }}
+          path: routing-results

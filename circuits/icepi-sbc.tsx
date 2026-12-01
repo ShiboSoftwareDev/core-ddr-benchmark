@@ -1,5 +1,5 @@
 import { IcePiDdrRouting } from "./icepi-ddr-routing"
-import { IcePiBgaFanout, isFanoutPin } from "./icepi-bga-fanout"
+import { IcePiBgaFanout, IcePiStorageConnections, claimedPins } from "./icepi-bga-fanout"
 import { icePiDdrSource, icePiSbcLayout } from "./icepi-sbc-source"
 
 const ddrNetNames = new Set(
@@ -37,13 +37,14 @@ export function IcePiSbc() {
         <IcePiBgaFanout key={part.name} part={part} />
       ))}
       <IcePiDdrRouting source={icePiDdrSource} />
+      <IcePiStorageConnections />
       {nets
         .filter((net) => !ddrNetNames.has(net.name))
         .map((net) => (
           <net
             key={net.name}
             name={net.selectorName}
-            connectsTo={net.pins.filter(pin=>net.pins.length < 2 || !isFanoutPin(net,pin))}
+            connectsTo={net.pins.filter(pin => !claimedPins.has(pin))}
             nominalTraceWidth={net.width}
             isGroundNet={net.name === "GND" || net.name === "/H3/AGND"}
             isPowerNet={net.name.startsWith("+")}
