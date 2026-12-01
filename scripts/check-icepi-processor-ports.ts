@@ -1,3 +1,4 @@
+import { adjustCrowdedBoundaries } from "./inspect-boundary-crossings"
 import {readFileSync, writeFileSync, mkdirSync} from "node:fs"
 import {gzipSync,gunzipSync} from "node:zlib"
 import {AutoroutingPipelineSolver9_PreloadedTraceGraph} from "../lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/AutoroutingPipelineSolver9_PreloadedTraceGraph"
@@ -32,6 +33,13 @@ proto._step=function(){step.call(this);if(this.failed)inspect(this.nodeWithPortP
 console.log("PROCESSOR_INPUT",JSON.stringify({points:srj.connections.reduce((n,c)=>n+c.pointsToConnect.length,0),nets:srj.connections.length,preloads:srj.traces.length,alreadyFixed:srj.traces.filter(t=>t.isFixed).length,priorNet:label("source_net_123"),layers:srj.layerCount}))
 if(process.env.MODE==="completed-fixed")for(const t of srj.traces)t.isFixed=true
 const s=new AutoroutingPipelineSolver9_PreloadedTraceGraph(srj,{strictFixedCopperClearance:process.env.MODE==="strict"})
+const hd=s.pipelineDef.find(step=>step.solverName==="highDensityRouteSolver")
+const getParams=hd.getConstructorParams
+hd.getConstructorParams=pipeline=>{
+ const args=getParams(pipeline)
+ adjustCrowdedBoundaries(args[0].nodePortPoints,pipeline)
+ return args
+}
 let phase, logged=0
 while(!s.solved&&!s.failed){
  const next=s.getCurrentPhase()

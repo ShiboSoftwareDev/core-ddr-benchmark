@@ -1,4 +1,4 @@
-name: Measure each processor interface with the routed DDR and 63 peripheral nets in place
+name: Measure usable spans at colliding processor ports on neighboring mesh edges
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [independent, sequential]
+        mode: [measure, move]
     env:
       MODE: ${{ matrix.mode }}
     steps:
@@ -36,12 +36,13 @@ jobs:
         run: |
           bun install --frozen-lockfile
           git apply ../scripts/icepi-preload-via.patch
-          cp ../scripts/route-icepi-interface-groups.ts scripts/
+          cp ../scripts/check-icepi-processor-ports.ts scripts/
           python3 ../scripts/keep-saved-copper-identity.py
-          timeout 48m bun scripts/route-icepi-interface-groups.ts
+          cp ../scripts/inspect-boundary-crossings.ts scripts/
+          timeout 48m bun scripts/check-icepi-processor-ports.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: processor-interfaces-${{ matrix.mode }}
+          name: corner-crossings-${{ matrix.mode }}
           path: calculated
           if-no-files-found: ignore
