@@ -22,8 +22,8 @@ function getInterface(n) {
 const order=process.env.ICEPI_IO_ORDER==="processor-first"
  ? ["SD and eMMC","HDMI","GPIO","Wireless","Control signals","USB","Ethernet","Oscillators","Audio","Peripheral signals"]
  : ["SD and eMMC","Peripheral signals","Oscillators","Audio","Ethernet","USB","Wireless","HDMI","GPIO","Control signals"]
-const phases=(process.env.IO_SCHEDULE==="all-remaining"?[]:order).map(name=>({name,nets:signalNets.filter(n=>getInterface(n)===name)})).filter(p=>p.nets.length)
-const phaseByNet=new Map(phases.flatMap((p,i)=>p.nets.map(n=>[n.name,(process.env.IO_SCHEDULE==='storage-before-supply' && i===0 ? ddrPhaseIndex+1 : firstSignalPhaseIndex+i+(process.env.IO_SCHEDULE==='storage-before-supply'?1:0))] as const)))
+const phases=order.map(name=>({name,nets:signalNets.filter(n=>getInterface(n)===name)})).filter(p=>p.nets.length)
+const phaseByNet=new Map(phases.flatMap((p,i)=>p.nets.map(n=>[n.name,firstSignalPhaseIndex+i] as const)))
 
 /** The complete four-layer CM0 PCB, placed in board-world mm, +X right, +Y up.
  * DDR routes first. Core routes the remaining nets and fills the original power planes.

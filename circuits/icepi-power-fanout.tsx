@@ -38,7 +38,7 @@ export const memoryPlanes = planeNets
 export const ddrPhaseIndex = cpuSupply.length?1:0
 const allSupply = new Set(supplyDrops)
 const later = drops.map(p=>({...p,traces:p.traces.filter(t=>!allSupply.has(t))})).filter(p=>p.traces.length)
-const phases=[...(cpuSupply.length?[{name:"CPU memory supply",index:0,traces:cpuSupply}]:[]),...later.map((p,i)=>({name:p.name+" supply fanout",index:ddrPhaseIndex+1+i+(process.env.IO_SCHEDULE==='storage-before-supply'?1:0),traces:p.traces}))]
+const phases=[...(cpuSupply.length?[{name:"CPU memory supply",index:0,traces:cpuSupply}]:[]),...later.map((p,i)=>({name:p.name+" supply fanout",index:ddrPhaseIndex+1+i,traces:p.traces}))]
 export const firstSignalPhaseIndex=ddrPhaseIndex+1+later.length
 export function IcePiPowerFanout(){
  return <>{phases.map(p=><Fragment key={p.index}>
