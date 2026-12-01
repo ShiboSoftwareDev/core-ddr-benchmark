@@ -1,4 +1,4 @@
-name: Identify which native solver consumes the memory-supply-first run
+name: Score both automatic DDR planning passes with actual supply copper and replay the native matcher
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,40 +6,58 @@ permissions:
   contents: read
   actions: read
 jobs:
-  supplies:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        order: [controller-supply, ddr-supply]
+        variant: [controller-supply, ddr-supply]
+        preference: [native, combined]
     env:
-      ICEPI_PHASE_ORDER: ${{ matrix.order }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 32
+      VARIANT: ${{ matrix.variant }}
+      PREFERENCE: ${{ matrix.preference }}
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
         with:
+          repository: tscircuit/bus-lanes-solver
+          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
+          path: bus-solver
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
       - uses: actions/download-artifact@v4
         with:
-          name: latest-tested-router
-          run-id: 46616321426
+          name: native-matcher-${{ matrix.variant }}
+          run-id: 46636077651
           github-token: ${{ github.token }}
-          path: packages
+          path: captured
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: fresh-dedicated-${{ matrix.order }}
+          name: bus-repair-finite-search
+          run-id: 46622271770
+          github-token: ${{ github.token }}
+          path: ddr
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-dedicated-${{ matrix.variant }}
           run-id: 46622052070
           github-token: ${{ github.token }}
-          path: fresh
-      - name: Load the same native Pipeline9 build
+          path: rails
+      - working-directory: bus-solver
         run: |
-          npm install --no-audit --no-fund --no-save ./packages/tscircuit-capacity-autorouter-*.tgz
-      - run: timeout --kill-after=10s 22m bun scripts/capture-memory-supply-matcher.ts
+          bun install --frozen-lockfile
+
+      - run: bun scripts/compare-supply-aware-routes.ts --score
+      - uses: actions/upload-artifact@v4
+        with:
+          name: initial-supply-matcher-${{ matrix.variant }}-${{ matrix.preference }}
+          path: candidate/initial.json
+      - run: bun scripts/compare-supply-aware-routes.ts --solve
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-matcher-${{ matrix.order }}
-          path: capture
+          name: physical-power-matcher-${{ matrix.variant }}-${{ matrix.preference }}
+          path: candidate
