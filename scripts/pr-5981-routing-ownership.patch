@@ -1,0 +1,102 @@
+diff --git a/lib/components/primitive-components/Group/Group.ts b/lib/components/primitive-components/Group/Group.ts
+--- a/lib/components/primitive-components/Group/Group.ts
++++ b/lib/components/primitive-components/Group/Group.ts
+@@ -34,6 +34,7 @@ import {
+ } from "circuit-json"
+ import Debug from "debug"
+ import type { GraphicsObject } from "graphics-debug"
++import { getLengthConstrainedBusTraces } from "lib/utils/autorouting/get-length-constrained-bus-traces"
+ import { withFixedTraces } from "lib/utils/autorouting/with-fixed-traces"
+ import { assignSchematicNetLabelSuperscripts } from "lib/utils/schematic/assign-schematic-net-label-superscripts"
+ 
+@@ -2030,6 +2031,19 @@ export class Group<Props extends z.ZodType<any, any, any> = typeof groupProps>
+           ...(transformedSimpleRouteJson ?? simpleRouteJson),
+           traces: eventOutputPcbTraces,
+         }
++        // Only a completed bus fixes its member and reference lengths. A
++        // fanout escape still needs a bridge to reach the other endpoint.
++        if (
++          localAutorouterStrategy.name === "tscircuit" &&
++          !routingPhasePlan.fanoutRegionPcbGroupId
++        ) {
++          for (const trace of getLengthConstrainedBusTraces({
++            buses: simpleRouteJson.buses,
++            traces: eventOutputPcbTraces,
++          })) {
++            fixedTraceIds.add(trace.pcb_trace_id)
++          }
++        }
+         previousStageOutputSimpleRouteJson = transformedSimpleRouteJson
+           ? outputSimpleRouteJson
+           : undefined
+diff --git a/lib/components/primitive-components/Group/get-source-trace-id-for-routed-trace.ts b/lib/components/primitive-components/Group/get-source-trace-id-for-routed-trace.ts
+--- a/lib/components/primitive-components/Group/get-source-trace-id-for-routed-trace.ts
++++ b/lib/components/primitive-components/Group/get-source-trace-id-for-routed-trace.ts
+@@ -8,11 +8,15 @@ import type {
+   SourceTrace,
+ } from "circuit-json"
+ import { ConnectivityMap } from "circuit-json-to-connectivity-map"
+-import type { SimplifiedPcbTrace } from "lib/utils/autorouting/SimpleRouteJson"
++import type {
++  SimplifiedPcbTrace,
++  SrjConnectionName,
++} from "lib/utils/autorouting/SimpleRouteJson"
+ import { applyToPoint, rotateDEG } from "transformation-matrix"
+ 
+ type RoutedTrace = (PcbTrace | SimplifiedPcbTrace) & {
+   source_trace_id?: string
++  connection_name?: SrjConnectionName
+ }
+ type SourcePortId = SourcePort["source_port_id"]
+ 
+@@ -297,10 +301,15 @@ export function getSourceTraceIdForRoutedTrace({
+     routedNetSourceTraces.length === 1 ? routedNetSourceTraces[0] : undefined
+   const sourcePortIds = getSourcePortIdsFromRoutedTrace(db, trace)
+   if (sourcePortIds.length === 0) {
+-    return (
++    const sourceId =
+       soleRoutedNetSourceTrace?.source_trace_id ??
+       routedSourceNet?.source_net_id ??
+       getSourceIdsFromConnectedPcbTraces(db, trace)[0]
++    if (sourceId || !trace.connection_name) return sourceId
++
++    return (
++      db.source_trace.get(trace.connection_name)?.source_trace_id ??
++      db.source_net.get(trace.connection_name)?.source_net_id
+     )
+   }
+ 
+diff --git a/lib/utils/autorouting/get-length-constrained-bus-traces.ts b/lib/utils/autorouting/get-length-constrained-bus-traces.ts
+new file mode 100644
+--- /dev/null
++++ b/lib/utils/autorouting/get-length-constrained-bus-traces.ts
+@@ -0,0 +1,29 @@
++import type { SimpleRouteJson, SrjConnectionName } from "./SimpleRouteJson"
++
++export function getLengthConstrainedBusTraces({
++  buses,
++  traces,
++}: Pick<SimpleRouteJson, "buses" | "traces">) {
++  if (!buses?.length || !traces?.length) return []
++
++  const constrainedConnections = new Set<SrjConnectionName>()
++  for (const bus of buses) {
++    if (
++      bus.minLength === undefined &&
++      bus.maxLength === undefined &&
++      bus.maxLengthSkew === undefined
++    ) {
++      continue
++    }
++    for (const name of bus.connectionNames) constrainedConnections.add(name)
++    if (bus.maxLengthSkew !== undefined) {
++      for (const name of bus.lengthMatchToConnectionNames ?? []) {
++        constrainedConnections.add(name)
++      }
++    }
++  }
++
++  return traces.filter((trace) =>
++    constrainedConnections.has(trace.connection_name),
++  )
++}
