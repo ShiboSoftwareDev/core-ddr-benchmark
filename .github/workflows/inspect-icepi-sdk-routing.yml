@@ -1,4 +1,4 @@
-name: Score both automatic DDR planning passes with actual supply copper and replay the native matcher
+name: Route the actual jointly chosen BGA bridge through the current bus-lanes solver
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,17 +6,13 @@ permissions:
   contents: read
   actions: read
 jobs:
-  measure:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+  bridge:
     strategy:
       fail-fast: false
       matrix:
-        variant: [controller-supply, ddr-supply]
-        preference: [native, combined]
-    env:
-      VARIANT: ${{ matrix.variant }}
-      PREFERENCE: ${{ matrix.preference }}
+        owners: [local, connected]
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -28,36 +24,20 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: native-matcher-${{ matrix.variant }}
-          run-id: 46636077651
+          name: length-aware-ddr-input-layer
+          run-id: 46635398567
           github-token: ${{ github.token }}
-          path: captured
+          path: paired
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
-      - uses: actions/download-artifact@v4
-        with:
-          name: bus-repair-finite-search
-          run-id: 46622271770
-          github-token: ${{ github.token }}
-          path: ddr
-      - uses: actions/download-artifact@v4
-        with:
-          name: fresh-dedicated-${{ matrix.variant }}
-          run-id: 46622052070
-          github-token: ${{ github.token }}
-          path: rails
       - working-directory: bus-solver
-        run: |
-          bun install --frozen-lockfile
-
-      - run: bun scripts/compare-supply-aware-routes.ts --score
-      - uses: actions/upload-artifact@v4
-        with:
-          name: initial-supply-matcher-${{ matrix.variant }}-${{ matrix.preference }}
-          path: candidate/initial.json
-      - run: bun scripts/compare-supply-aware-routes.ts --solve
+        run: bun install --frozen-lockfile
+      - env:
+          OWNERS: ${{ matrix.owners }}
+        run: timeout --kill-after=15s 55m bun scripts/route-joint-bridge-with-lanes.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: physical-power-matcher-${{ matrix.variant }}-${{ matrix.preference }}
-          path: candidate
+          name: bus-interconnect-${{ matrix.owners }}
+          path: calculated
+          if-no-files-found: ignore
