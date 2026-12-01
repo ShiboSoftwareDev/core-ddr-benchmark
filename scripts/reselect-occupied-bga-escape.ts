@@ -1,4 +1,4 @@
-import {readFileSync,writeFileSync,mkdirSync} from "node:fs"
+import {readFileSync,writeFileSync,mkdirSync,existsSync} from "node:fs"
 import {gunzipSync,gzipSync} from "node:zlib"
 import {BgaRoutingGrid} from "../bga/lib/bga-escape-routing/BgaRoutingGrid"
 import {BgaRoutingCopper} from "../bga/lib/bga-escape-routing/BgaRoutingCopper"
@@ -18,7 +18,14 @@ const boardCopper=new RoutedBusCopper(board,landings)
 const retained=pending.filter(t=>!boardCopper.hasConflict(t,timings))
 const selected=retained.slice()
 const retry=new Set(pending.filter(t=>!retained.includes(t)).map(t=>t.route[0].start_pcb_port_id))
-const held=timings.filter(t=>boardCopper.hasConflict(t,pending))
+const signature=t=>t.connection_name+":"+Bun.hash(JSON.stringify(t.route)).toString()
+const history=new Set(existsSync("blocked-carriers.json")?JSON.parse(readFileSync("blocked-carriers.json","utf8")):[])
+for(const batch of [routed,...(existsSync("initial-fit/output.json.gz")?[read("initial-fit/output.json.gz").traces]:[])]){
+ const candidates=batch.filter(t=>t.pcb_trace_id.startsWith("future-pad-"))
+ for(const t of batch.filter(t=>timedNames.has(t.connection_name)))if(boardCopper.hasConflict(t,candidates))history.add(signature(t))
+}
+writeFileSync("blocked-carriers.json",JSON.stringify([...history]))
+const held=timings.filter(t=>history.has(signature(t)))
 const original=p=>byVia.get(key(p.route.find(q=>q.route_type==="via")))
 for(const t of retained){const f=original(t);if(!f)throw Error("Unknown BGA landing");reports.push(f)}
 console.log("UNMOVABLE_CARRIERS",JSON.stringify({remainingPads:[...retry],timings:held.map(t=>t.connection_name),retained:selected.length}))

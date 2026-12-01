@@ -209,12 +209,12 @@ const report=()=>{
  mkdirSync("repaired",{recursive:true});save("repaired/output.json.gz",{traces:[...fixed,...routes]});save("repaired/input.json.gz",srj);save("fresh/phase-1-output.json.gz",{traces:[...fixed,...routes]});save("fresh/phase-1-input.json.gz",srj)
 }
 report()
-const order=routes.filter(t=>physics.hasConflict(t,fixed)).sort((a,b)=>physics.conflicts(a,fixed).length-physics.conflicts(b,fixed).length)
+const order=routes.filter(t=>physics.hasConflict(t,fixed)||(ruleByTrace.has(t.pcb_trace_id)&&!physics.isValidCarrier(ruleByTrace.get(t.pcb_trace_id),t))).sort((a,b)=>physics.conflicts(a,fixed).length-physics.conflicts(b,fixed).length)
 for(const initial of order){
  const index=routes.indexOf(initial),window=ruleByTrace.get(initial.pcb_trace_id)
  all=[...fixed,...routes.filter(t=>t!==initial)]
  let trials=0,best,bestError=Infinity
- for(const gen of [relocateVias,bypass]){
+ for(const gen of [function*(t){yield t},relocateVias,bypass]){
   for (const candidate of gen(initial)){
    trials++
    if(physics.hasConflict(candidate,all)||!physics.clearsBoard(candidate)||physics.isSelfShort(candidate))continue
