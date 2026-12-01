@@ -1,4 +1,4 @@
-name: Minimize the real CPU failure and retest the private cache combiner
+name: Validate shortage recovery from normal fanout assignment cache on board and regression tests
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -10,9 +10,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seed: [31, 45]
+        sites: [memory, memory-and-storage]
     env:
-      SEED: ${{ matrix.seed }}
+      REGION: ${{ matrix.sites }}
       ORDER: failed-first
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -29,16 +29,23 @@ jobs:
         with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: fast-fanout-${{ matrix.seed }}-16
-          run-id: 46632677048
+          name: scoped-regions-${{ matrix.sites }}
+          run-id: 46628161541
           github-token: ${{ github.token }}
           path: fresh
       - working-directory: fanout
         run: bun install --frozen-lockfile
-      - run: bun scripts/trim-real-fanout.ts
+      - working-directory: fanout
+        run: |
+          cp ../scripts/select-cached-bus-escapes.ts lib/
+          python3 ../scripts/try-previous-bus-escapes.py
+          bunx biome format --write lib/fanout-solver.ts lib/select-cached-bus-escapes.ts
+          bun run typecheck
+          bun test tests/select-compatible-candidates.test.ts tests/layer-routing-attempts.test.ts tests/icepi-emmc-plane-site.test.ts tests/layer-combinations.test.ts tests/negotiated-route-progress.test.ts tests/bus-atomicity.test.ts
+      - run: bun scripts/verify-cached-fanout.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: minimal-boundary-fanout-${{ matrix.seed }}
+          name: production-cache-${{ matrix.sites }}
           path: calculated
           if-no-files-found: ignore

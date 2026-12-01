@@ -1,0 +1,49 @@
+  private acceptRoutingRepair(repair: {
+    plans: AssignmentAttempt["plans"]
+    failedBusIds: FanoutAttemptSummary["failedBusIds"]
+    busLayerAssignments?: FanoutAttemptSummary["busLayerAssignments"]
+  }): void {
+    const best = this.bestAttempt!
+    const addedConnectionCount = repair.plans.length - best.plans.length
+    if (addedConnectionCount <= 0) return
+    const complete = repair.plans.length === this.inputSrj.connections.length
+    const plans = complete
+      ? this.normalizeCompletePlanCorners(repair.plans)
+      : repair.plans
+    if (!plans) return
+    const outputSrj = buildOutputSimpleRouteJson({
+      inputSrj: this.inputSrj,
+      plans,
+      layerNames: this.config.layerNames,
+    })
+    if (complete && !this.validateCompletePlans(plans, outputSrj).valid) return
+    const summaryIndex = this.attempts.indexOf(best.summary)
+    if (summaryIndex < 0) throw new Error("Best fanout assignment is missing")
+    const addedBusCount =
+      best.summary.failedBusIds.length - repair.failedBusIds.length
+    const routeCostChange =
+      plans.reduce((cost, plan) => cost + plan.length, 0) -
+      best.plans.reduce((cost, plan) => cost + plan.length, 0) +
+      (getPlanViaCount(plans) - getPlanViaCount(best.plans)) * 0.1
+    const busLayerAssignments = repair.busLayerAssignments ?? best.summary.busLayerAssignments
+    const loadPenaltyChange = repair.busLayerAssignments
+      ? (assignmentLoadPenalty(busLayerAssignments, this.preparedBuses, this.config.balanceLayerLoadByConnectionCount) -
+         assignmentLoadPenalty(best.summary.busLayerAssignments, this.preparedBuses, this.config.balanceLayerLoadByConnectionCount)) * getLayerLoadPenaltyWeight(this.config)
+      : 0
+    const summary = {
+      ...best.summary,
+      busLayerAssignments,
+      routedConnectionCount: plans.length,
+      routedBusCount: best.summary.routedBusCount + addedBusCount,
+      failedBusIds: repair.failedBusIds,
+      score:
+        best.summary.score -
+        addedConnectionCount * 1_000_000 -
+        addedBusCount * 100_000 +
+        routeCostChange + loadPenaltyChange,
+    }
+    this.attempts[summaryIndex] = summary
+    this.bestAttempt = { plans, outputSrj, summary }
+    this.setInProgressPlans({ phase: repair.busLayerAssignments ? "combine-cached-bus-escapes" : "complete-plane-drops", plans })
+  }
+
