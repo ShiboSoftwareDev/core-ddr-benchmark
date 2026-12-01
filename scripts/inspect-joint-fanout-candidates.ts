@@ -9,21 +9,13 @@ import {buildOutputSimpleRouteJson} from "../fanout/lib/build-output"
 const read=p=>JSON.parse(gunzipSync(readFileSync(p)).toString())
 const args=read("fresh/fanout-1.json.gz")
 const s=new FanoutSolver(...args)
-const seen=new WeakSet(),pool=new Map()
-function add(route){
- if(!route||seen.has(route))return
- seen.add(route)
- const plans=pool.get(route.busId)??new Map()
- const key=JSON.stringify(route.trace.route)
- if(!plans.has(key)&&plans.size<100)plans.set(key,route)
- pool.set(route.busId,plans)
-}
-const set=s.setInProgressPlans
-s.setInProgressPlans=function(step){for(const plan of step.plans??[])add(plan);return set.call(this,step)}
+const finalized=[], attempts=[]
+const strategy=s.evaluateAssignmentWithStrategySteps, assignment=s.evaluateAssignmentSteps
+s.evaluateAssignmentWithStrategySteps=function*(...args){const result=yield*strategy.apply(this,args);finalized.push(result.plans);return result}
+s.evaluateAssignmentSteps=function*(...args){const result=yield*assignment.apply(this,args);attempts.push(result.plans);return result}
 s.solve()
 const buses=s.preparedBuses,config=s.config,srj=s.routingSrj,best=s.bestAttempt
-for(const plan of best.plans)add(plan)
-console.log("NATIVE_DOMAINS",JSON.stringify({pins:buses.length,connected:best.plans.length,failed:best.summary.failedBusIds,domains:buses.map(b=>[b.busId,b.termination.type,pool.get(b.busId)?.size??0])}).slice(0,9400))
+let pool=new Map()
 const m=new WeakMap()
 const compatible=(first,second)=>planIsClearOfPlans({plan:first,otherPlans:[second],srj,allowSameNetMerges:!!config.allowSameNetMerges,allowSameNetPlaneMerges:true,clearance:config.clearance,segmentIndexes:m})
 const byId=new Map(buses.map((b,i)=>[b.busId,i]))
@@ -40,24 +32,18 @@ function evaluate(result,pass){
  console.log("SELECTION",JSON.stringify({pass,valid,states:result.searchStates,domains:result.emptyDomainIndices.map(i=>buses[i].busId),involved:result.conflictDomainIndices.map(i=>buses[i].busId)}))
  return valid
 }
-let selection=solve()
-if(evaluate(selection,"visited"))process.exit(0)
-for(let pass=0;pass<3;pass++){
- const target=new Set([...selection.conflictDomainIndices,...best.summary.failedBusIds.map(id=>byId.get(id))])
- let added=0
- for(const i of target){
-  const b=buses[i],layerSet=b.termination.type==="plane"?[b.termination.layer]:b.routableEscapeLayers??b.allowedLayers??config.escapeLayers??config.layerNames
-  const initial=pool.get(b.busId)?.size??0
-  const other=best.plans.filter(p=>p.busId!==b.busId)
-  const contexts=pass===0?[[],other]:[other.filter(p=>!target.has(byId.get(p.busId))),...other.filter(p=>target.has(byId.get(p.busId))).map(drop=>other.filter(p=>p!==drop))]
-  for(const acceptedPlans of contexts)for(const targetLayer of layerSet){
-    const params={...config,bus:b,srj,targetLayer,acceptedPlans,allowSameNetPlaneMerges:true,staticClearanceCache:new Map()}
-    for(const plans of routeBusAlternatives(params,8))for(const p of plans)add(p)
-    if (b.termination.type==="plane")for(const p of routePlaneBusThroughVacantSite(params)??[])add(p)
-  }
-  const size=pool.get(b.busId)?.size??0;added+=size-initial
-  console.log("BOUNDARY_OPTIONS",b.busId,b.termination.type,initial,size)
+for(const [pass,inputs] of [
+ ["strategies",finalized],["assignments",attempts],["routing-prefix-cache",[...s.routingPrefixCache.values()].map(v=>v.plans)]
+]){
+ pool=new Map()
+ const seen=new WeakSet()
+ for(const plans of inputs)for(const plan of plans){
+  if(seen.has(plan))continue
+  seen.add(plan)
+  let domain=pool.get(plan.busId)
+  if(!domain){domain=new Map();pool.set(plan.busId,domain)}
+  const key=JSON.stringify([plan.trace.route,plan.planeEndpointTrace?.route]);if(!domain.has(key))domain.set(key,plan)
  }
- selection=solve()
- if(evaluate(selection,"refined-"+pass)||!added)break
+ console.log("CACHED_DOMAINS",JSON.stringify({pass,snapshots:inputs.length,unique:[...pool.values()].reduce((n,q)=>n+q.size,0),range:buses.map(b=>pool.get(b.busId)?.size??0).sort((a,b)=>a-b).filter((_,i,l)=>i===0||i===l.length-1)}))
+ evaluate(solve(),pass)
 }
