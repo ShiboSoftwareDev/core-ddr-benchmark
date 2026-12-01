@@ -1,0 +1,107 @@
+import type { BoardProps, BusProps } from "@tscircuit/props"
+import { readFileSync } from "node:fs"
+import { gunzipSync } from "node:zlib"
+import { Fragment } from "react"
+import { NativePart, type NativePartData } from "../native-part"
+
+type BoardNet = {
+  name: string
+  path: string[]
+  width: number
+  group: string
+}
+
+type OrangeCrabSource = {
+  width: number
+  height: number
+  outline: { x: number; y: number }[]
+  layers: BoardProps["layers"]
+  signalLayers: BusProps["pcbAllowedLayers"]
+  rules: {
+    minTraceWidth: number
+    appliedGlobalClearance: number
+    viaPad: number
+    viaDrill: number
+  }
+  parts: NativePartData[]
+  traces: BoardNet[]
+}
+
+const source: OrangeCrabSource = JSON.parse(
+  gunzipSync(
+    readFileSync(new URL("./source.json.gz", import.meta.url)),
+  ).toString(),
+)
+const byteGroups = ["byte0", "byte1"]
+const phases = [...byteGroups, "remaining", "other_signals", "power"]
+const routableNets = source.traces.filter((net) => net.path.length > 1)
+const singlePinNets = source.traces.filter((net) => net.path.length === 1)
+
+export default function OrangeCrab() {
+  return (
+    <board
+      title="OrangeCrab r0.2.1 — spaced peripheral placement"
+      width={source.width}
+      height={source.height}
+      outline={source.outline}
+      layers={source.layers}
+      schematicDisabled
+      routeRemaining={false}
+      isViaInPadAllowed={false}
+      minTraceWidth={source.rules.minTraceWidth}
+      minTraceToPadEdgeClearance={source.rules.appliedGlobalClearance}
+      minViaEdgeToPadEdgeClearance={source.rules.appliedGlobalClearance}
+      minPadEdgeToPadEdgeClearance={source.rules.appliedGlobalClearance}
+      minViaPadDiameter={source.rules.viaPad}
+      minViaHoleDiameter={source.rules.viaDrill}
+      autorouter={{ local: true, serverCacheEnabled: false }}
+    >
+      {source.parts.map((part) => (
+        <NativePart key={part.name} part={part} />
+      ))}
+      {phases.map((phase, phaseIndex) => (
+        <Fragment key={phase}>
+          <autoroutingphase
+            name={phase}
+            phaseIndex={phaseIndex}
+            autorouter={byteGroups.includes(phase) ? "bus_lanes" : "auto_local"}
+            connections={source.traces
+              .filter((net) => net.group === phase)
+              .flatMap((net) => net.path)}
+          />
+        </Fragment>
+      ))}
+      {routableNets.map((net) => (
+        <Fragment key={net.name}>
+          <net
+            name={net.name}
+            connectsTo={net.path}
+            nominalTraceWidth={net.width}
+            routingPhaseIndex={phases.indexOf(net.group)}
+          />
+        </Fragment>
+      ))}
+      {byteGroups.map((byte, phaseIndex) => (
+        <Fragment key={byte}>
+          <bus
+            name={`DDR_BUS_${byte}`}
+            routingPhaseIndex={phaseIndex}
+            pcbAllowedLayers={source.signalLayers}
+            connections={routableNets
+              .filter((net) => net.group === byte)
+              .map((net) => net.path[0])}
+          />
+        </Fragment>
+      ))}
+      {singlePinNets.map((net) => (
+        <Fragment key={net.name}>
+          <net
+            name={net.name}
+            connectsTo={net.path}
+            nominalTraceWidth={net.width}
+          />
+        </Fragment>
+      ))}
+    </board>
+  )
+}

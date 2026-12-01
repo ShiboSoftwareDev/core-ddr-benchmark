@@ -7,6 +7,7 @@ interface DdrElements {
   net: Props.NetProps & Attributes
   bus: Props.BusProps & Attributes
   pcbnotetext: Props.PcbNoteTextProps & Attributes
+  hole: Props.HoleProps & Attributes
   footprint: Props.FootprintProps & Attributes
   platedhole: Props.PlatedHoleProps & Attributes
   smtpad: Props.SmtPadProps & Attributes
