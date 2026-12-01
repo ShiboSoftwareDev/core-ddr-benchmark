@@ -1,0 +1,97 @@
+{
+  "board": "Full OrangeCrab r0.2.1 with spaced peripherals",
+  "tscircuit": "0.0.3306",
+  "core": "5bf5a9753d354fa18bc808d4f5178946089df4f6",
+  "fanoutSolver": "9e72740ca05a9d29cccccaa6365b88765c7495b9",
+  "autorouter": "2f14d0202ef2e3cb7791c1bf8caec68b0bc85003",
+  "checkpoint": "First two completed phases of a cold TSX run: inner1 ground fanout followed by both native DDR byte groups under their authored length limits.",
+  "components": 163,
+  "nets": 170,
+  "routableNets": 152,
+  "connectedNets": 23,
+  "connectedGroundPins": 254,
+  "connectedDdrNets": 22,
+  "traces": 274,
+  "vias": 224,
+  "findings": {
+    "routing": 0,
+    "overlap": 0,
+    "padTrace": 0,
+    "viaTrace": 0,
+    "viaPad": 0,
+    "viaSpacing": 0,
+    "contiguous": 0,
+    "viaInPad": 0,
+    "holeTrace": 0
+  },
+  "skew": {
+    "met": 7,
+    "exceeded": 0,
+    "incomplete": 3
+  },
+  "constraints": [
+    {
+      "name": "DDR3_CTRL_LM1.0",
+      "maxLengthSkew": 1,
+      "skewComparison": "lt",
+      "actualSkewMm": null,
+      "status": "incomplete"
+    },
+    {
+      "name": "DDR3_DQS0_LM1.0",
+      "maxLengthSkew": 1,
+      "skewComparison": "lt",
+      "actualSkewMm": 0.9999990100493612,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS1_LM1.0",
+      "maxLengthSkew": 1,
+      "skewComparison": "lt",
+      "actualSkewMm": 0.9999990102728624,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte0 DQ/DM to DQS (\u00a79.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.270000010353165,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS0 pair (\u00a79.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 3.0379965210158844e-10,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte1 DQ/DM to DQS (\u00a79.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.2700000102728701,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS1 pair (\u00a79.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 3.552713678800501e-15,
+      "status": "met"
+    },
+    {
+      "name": "U4 clock pair (\u00a79.11)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": null,
+      "status": "incomplete"
+    },
+    {
+      "name": "U4 inter-byte DQS (\u00a79.9)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": 0.27000100030380736,
+      "status": "met"
+    },
+    {
+      "name": "U4 address/command to CK (\u00a79.10)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": null,
+      "status": "incomplete"
+    }
+  ]
+}
