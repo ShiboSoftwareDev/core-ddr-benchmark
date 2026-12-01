@@ -1,4 +1,4 @@
-name: Measure local copper repairs and trace the unbroken ground-plane failure
+name: Verify the original timing rules in current KiCad and identify the actual ground opens
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,30 +6,28 @@ permissions:
   contents: read
   actions: read
 jobs:
-  fit:
+  timing:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        schedule: [signals, all]
+        specimen: [generated-ddr, original-reference]
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: physical-ddr-and-future-package-exits
-          run-id: 46690120815
+          name: native-contacts-nominal-contact
+          run-id: 46681425750
           github-token: ${{ github.token }}
-          path: guard
+          path: native
+      - uses: actions/download-artifact@v4
+        with:
+          name: routed-ddr-after-copper-contacts-nominal-contact
+          run-id: 46681425750
+          github-token: ${{ github.token }}
+          path: height
       - uses: actions/download-artifact@v4
         with:
           name: cold-protected-memory-io-peripherals-first
@@ -37,58 +35,44 @@ jobs:
           github-token: ${{ github.token }}
           path: fresh
       - run: |
-          python3 scripts/include-stackup-in-route-length.py
-          python3 scripts/fit-physical-contact-windows.py
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - run: timeout 25m bun scripts/repair-copper-by-the-blocked-pad.ts
-        env:
-          EXITS: ${{ matrix.schedule }}
+          sudo add-apt-repository -y ppa:kicad/kicad-10.0-releases
+          sudo apt-get -o Acquire::Retries=4 install --no-install-recommends -y kicad
+          kicad-cli version
+          cp height/input.json.gz fresh/phase-1-input.json.gz
+          rm -f native/cm0.kicad_dru
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+          if [ "${{ matrix.specimen }}" = original-reference ]; then curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb; fi
+          kicad-cli pcb drc --format json --severity-error --output native/copper-drc.json native/cm0.kicad_pcb
+          /usr/bin/python3 scripts/measure-native-project-ddr.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: locally-repaired-ddr-${{ matrix.schedule }}
-          path: repaired
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
-          mkdir -p native
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          /usr/bin/python3 scripts/check-pure-tsx-board.py
-          /usr/bin/python3 scripts/measure-native-project-ddr.py
-  profile:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        geometry: [as-authored, without-plane-strips, two-signal-layers]
+          name: current-kicad-timing-${{ matrix.specimen }}
+          path: |
+            native/project-timing.json
+            native/project-readings.json
+            native/copper-drc.json
+  ground:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: cold-sdk-plane-boundaries-source-plane-and-signal-layers
-          run-id: 46689116960
+          name: native-physical-package-pin-connectivity
+          run-id: 46688607299
           github-token: ${{ github.token }}
-          path: fresh
-      - uses: actions/download-artifact@v4
-        with:
-          name: router-with-ordinary-gap-clearance
-          run-id: 46678349699
-          github-token: ${{ github.token }}
-          path: packages
+          path: native
       - run: |
-          node -e 'const fs=require("fs");const f=fs.readdirSync("packages").find(n=>n.startsWith("tscircuit-capacity-autorouter-"));fs.writeFileSync("package.json",JSON.stringify({private:true,type:"module",dependencies:{"@tscircuit/capacity-autorouter":"file:./packages/"+f}}))'
-          bun install
-      - run: timeout 25m bun scripts/profile-ddr-ground-plane.ts
-        env:
-          COPPER: ${{ matrix.geometry }}
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get -o Acquire::Retries=4 install --no-install-recommends -y kicad
+          rm -f native/cm0.kicad_dru
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+          /usr/bin/python3 scripts/measure-ground-opens-against-source-plane.py
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: ddr-physical-plane-profile-${{ matrix.geometry }}
-          path: profile
+          name: measured-ground-components-and-inner-tracks
+          path: |
+            native/produced.json
+            native/plane-clear-of-signal-tracks.json
