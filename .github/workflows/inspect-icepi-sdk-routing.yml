@@ -1,4 +1,4 @@
-name: Match generated DDR routes using the source laminate
+name: Compare the built-in TSX pour stitcher on an automatically routed board
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,16 +6,77 @@ permissions:
   contents: read
   actions: read
 jobs:
-  fit:
+  fill:
     runs-on: ubuntu-24.04
-    timeout-minutes: 125
-    strategy:
-      fail-fast: false
-      matrix:
-        schedule: [balance,prefer-fewer-vias]
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/checks
+          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
+          path: checks
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/bus-lanes-solver
+          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
+          path: bus-solver
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/copper-pour-solver
+          ref: c019580a2d104fd0087625c4b23114e51cae3453
+          path: pours
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: 1.4.2}
+      - uses: actions/download-artifact@v4
+        with:
+          name: cold-whole-board-memory-and-io-cpu-supply
+          run-id: 46646497447
+          github-token: ${{ github.token }}
+          path: fresh
+      - uses: actions/download-artifact@v4
+        with:
+          name: joined-regions-routed-constrained-ripup
+          run-id: 46674922961
+          github-token: ${{ github.token }}
+          path: previous
+      - working-directory: pours
+        run: |
+          bun install --frozen-lockfile
+          python3 ../scripts/apply-declared-pour-width.py
+      - working-directory: checks
+        run: |
+          bun install --frozen-lockfile
+          mkdir -p scripts
+          cp ../scripts/refill-generated-copper-for-stitching.ts scripts/
+          bun scripts/refill-generated-copper-for-stitching.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: filled-199-net-circuit
+          path: fresh/stitch-input.json.gz
+  stitch:
+    needs: fill
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [native,all-layer-clearance]
+    env:
+      STITCH: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/via-stitch-solver
+          ref: 64f2ac7781b795bdc0d74ba411988e60767fa653
+          path: stitch
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: tscircuit/bus-lanes-solver
@@ -26,69 +87,28 @@ jobs:
         with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: cold-protected-memory-io-peripherals-first
-          run-id: 46653731680
+          name: cold-whole-board-memory-and-io-cpu-supply
+          run-id: 46646497447
           github-token: ${{ github.token }}
           path: fresh
-      - run: |
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o laminate-board.kicad_pcb
-          python3 scripts/read-source-laminate.py
-          python3 scripts/include-stackup-in-route-length.py
-          if [ "${{ matrix.schedule }}" = prefer-fewer-vias ]; then sed -i 's/this.viaCost = this.viaDiameter/this.viaCost = Math.max(this.viaDiameter, Math.max(0,...Object.values(input.copperLayerDepthsMm ?? {})) - Math.min(0,...Object.values(input.copperLayerDepthsMm ?? {})))/' bus-solver/lib/routed-bus-lengths/length-search-grid.ts; fi
-      - working-directory: bus-solver
-        run: |
-          bun install --frozen-lockfile
-          bun run typecheck
-          bun test tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
-      - run: timeout 105m bun scripts/match-routes-with-copper-depth.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: routed-ddr-with-physical-depth-${{ matrix.schedule }}
-          path: height
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
-          mkdir -p native
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          /usr/bin/python3 scripts/check-pure-tsx-board.py
-          /usr/bin/python3 scripts/measure-native-project-ddr.py
-
-  compare-reference:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix: {board: [generated,original]}
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: filled-199-net-circuit, path: fresh}
       - uses: actions/download-artifact@v4
         with:
-          name: cold-protected-memory-io-peripherals-first
-          run-id: 46653731680
+          name: joined-regions-verified-constrained-ripup
+          run-id: 46674922961
           github-token: ${{ github.token }}
-          path: fresh
-      - if: matrix.board == 'generated'
-        uses: actions/download-artifact@v4
-        with:
-          name: negotiated-open-pads-kicad-negotiated
-          run-id: 46670837261
-          github-token: ${{ github.token }}
-          path: native
+          path: reference
+      - working-directory: stitch
+        run: bun install --frozen-lockfile
+      - run: bun scripts/stitch-the-generated-board.ts
       - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
           sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
           mkdir -p native
+          cp reference/cm0.kicad_pcb native/
           curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          if [ "${{ matrix.board }}" = original ]; then curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb; fi
-          python3 scripts/prepare-produced-copper.py
-          /usr/bin/python3 scripts/measure-native-project-ddr.py
+          /usr/bin/python3 scripts/check-generated-stitch-connectivity.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: compare-connected-pad-length-${{ matrix.board }}
-          path: |
-            native/project-timing.json
-            native/project-readings.json
+        with: {name: "automatic-via-stitching-${{ matrix.mode }}", path: native}
