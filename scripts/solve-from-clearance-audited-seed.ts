@@ -1,0 +1,26 @@
+import { readFileSync, mkdirSync, writeFileSync } from "node:fs"
+import { gunzipSync, gzipSync } from "node:zlib"
+import { RoutedBusLengthSolver } from "../bus-solver/lib/routed-bus-lengths/routed-bus-length-solver"
+import { getRoutedLengthWindows } from "../bus-solver/lib/routed-bus-lengths/get-routed-length-windows"
+import { RoutedBusCopper } from "../bus-solver/lib/routed-bus-lengths/routed-bus-copper"
+import { busLengthReports } from "../bus-solver/lib/route-lengths"
+const [problem]=JSON.parse(gunzipSync(readFileSync("starting/problem.json.gz")).toString())
+const t=performance.now()
+const solver=new RoutedBusLengthSolver(problem)
+try { solver.solve() } catch(e) { console.log("SOLVER_FAILURE",String(e)) }
+const traces=solver.solved? solver.getOutput().traces : Reflect.get(solver,"routes")
+const {input}=problem
+const windows=getRoutedLengthWindows(input,problem.routedTraces)
+const mutable = new Set(windows.filter(w=>!problem.fixedConnectionNames?.includes(w.connection.name)).map(w=>w.trace.pcb_trace_id))
+const copper=new RoutedBusCopper(input,[...(input.traces??[]),...traces.filter(t=>!mutable.has(t.pcb_trace_id))])
+const failing=windows.filter(w=>{
+  const trace=traces.find(t=>t.pcb_trace_id===w.trace.pcb_trace_id)
+  return !copper.isValidCarrier(w,trace) || copper.hasConflict(trace,[...(input.traces??[]),...traces.filter(t=>t!==trace)])
+}).map(w=>w.connection.name)
+const reports=busLengthReports(input,traces)
+const ok=reports.filter(r=>r.withinLengthLimit&&r.aboveMinimumLength&&(r.toleranceMm===null||r.matched)).length
+const result={variant:process.env.VARIANT,solved:solver.solved,failed:solver.failed,error:solver.error,failing,goodBuses:ok,buses:reports.length,signals:windows.length,ms:Math.round(performance.now()-t)}
+console.log("MINIMALITY",JSON.stringify(result))
+mkdirSync("candidate",{recursive:true})
+writeFileSync("candidate/matched-traces.json.gz",gzipSync(JSON.stringify(traces)))
+writeFileSync("candidate/report.json",JSON.stringify(result))
