@@ -29,20 +29,33 @@ const drops = packages.map(part => {
   }
 }).filter(part => part.traces.length)
 export const planeDropPins = new Set(drops.flatMap(part => part.traces.map(trace => trace.from)))
-const storageFirst = process.env.ICEPI_PHASE_ORDER === "storage-first"
-export const ddrPhaseIndex = storageFirst ? 1 : 0
-export const storagePhaseIndex = storageFirst ? 0 : 1
-console.log("PLANE_GROUPS", drops.map(part => [part.name, part.traces.length]), "DDR_INDEX", ddrPhaseIndex)
+// Reserve access to the controller's DDR I/O bank before routing its timing groups.
+const controller = parts.find(part => part.name === "U1")!
+const pinNets = new Map(nets.flatMap(net => net.pins.filter(pin => pin.startsWith(".U1 ")).map(pin => [pin,net.name] as const)))
+const signalPads = controller.pads.flatMap(pad => {
+  const net=pinNets.get(`.U1 > .${pad.pin}`)
+  return net && !hasPlane.has(nets.find(n => n.name === net)!.selectorName) ?
+    [{pad, ddr: net.startsWith("/DDR3/")}] : []
+})
+const ddrPads=signalPads.filter(p=>p.ddr).map(p=>p.pad)
+const otherPads=signalPads.filter(p=>!p.ddr).map(p=>p.pad)
+const nearest=(pad, candidates) => Math.min(...candidates.map(p=>Math.hypot(p.x-pad.x,p.y-pad.y)))
+const controllerDrops=drops.find(part=>part.name==="U1")!
+const bankFirst=controllerDrops.traces.filter(trace=>{
+  const pad=controller.pads.find(p=>trace.from.endsWith("."+p.pin))!
+  return nearest(pad,ddrPads)<=nearest(pad,otherPads)+1e-8
+})
+const earlySet = new Set(bankFirst)
+const later=drops.map(part=>({...part,traces:part.traces.filter(trace=>!earlySet.has(trace))})).filter(p=>p.traces.length)
+const storageFirst=process.env.ICEPI_PHASE_ORDER==="bank-storage-ddr"
+export const storagePhaseIndex=storageFirst?1:2
+export const ddrPhaseIndex=storageFirst?2:1
+const phases=[{name:"H3 DDR bank",traces:bankFirst,index:0},...later.map((p,i)=>({...p,index:i+3}))]
+console.log("BANK_POWER_GROUPS",phases.map(p=>[p.name,p.traces.length,p.index]))
 export function IcePiPowerFanout() {
-  return <>{drops.map((part, index) => {
-    const phaseIndex = index + 2
-    return <Fragment key={part.name}>
-      <autoroutingphase name={`${part.name} power fanout`} phaseIndex={phaseIndex}
-        autorouter="fanout" fanoutPourNetMap={planeNets}
-        connections={part.traces.map(trace => trace.name)} />
-      {part.traces.map(trace =>
-        <trace key={trace.from} {...trace} routingPhaseIndex={phaseIndex} />
-      )}
-    </Fragment>
-  })}</>
+  return <>{phases.map(part => <Fragment key={part.name}>
+    <autoroutingphase name={`${part.name} power fanout`} phaseIndex={part.index} autorouter="fanout"
+      fanoutPourNetMap={planeNets} connections={part.traces.map(trace => trace.name)} />
+    {part.traces.map(trace => <trace key={trace.from} {...trace} routingPhaseIndex={part.index} />)}
+  </Fragment>)}</>
 }
