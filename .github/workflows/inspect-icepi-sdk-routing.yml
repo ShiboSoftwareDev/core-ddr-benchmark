@@ -1,4 +1,4 @@
-name: Test timed carriers against the actual selected supply dogbones and measure residual conflicts
+name: Minimize the real CPU failure and retest the private cache combiner
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,51 +6,39 @@ permissions:
   contents: read
   actions: read
 jobs:
-  measure:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+  fanout:
     strategy:
       fail-fast: false
       matrix:
-        variant: [controller-supply, ddr-supply]
+        seed: [31, 45]
     env:
-      VARIANT: ${{ matrix.variant }}
+      SEED: ${{ matrix.seed }}
+      ORDER: failed-first
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
+          repository: tscircuit/fanout-solver
+          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
+          path: fanout
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: icepi-integrated-stack
-          run-id: 46598711589
-          github-token: ${{ github.token }}
-          path: captured
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: bus-repair-finite-search
-          run-id: 46622271770
+          name: fast-fanout-${{ matrix.seed }}-16
+          run-id: 46632677048
           github-token: ${{ github.token }}
-          path: ddr
-      - uses: actions/download-artifact@v4
-        with:
-          name: fresh-dedicated-${{ matrix.variant }}
-          run-id: 46622052070
-          github-token: ${{ github.token }}
-          path: rails
-      - working-directory: bus-solver
-        run: |
-          bun install --frozen-lockfile
-
-      - run: bun scripts/test-actual-supply-phase.ts
+          path: fresh
+      - working-directory: fanout
+        run: bun install --frozen-lockfile
+      - run: bun scripts/trim-real-fanout.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ddr-fit-around-${{ matrix.variant }}
-          path: candidate
+          name: minimal-boundary-fanout-${{ matrix.seed }}
+          path: calculated
+          if-no-files-found: ignore
