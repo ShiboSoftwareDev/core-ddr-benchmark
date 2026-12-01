@@ -1,4 +1,4 @@
-name: Escape the processor and memory using separate component regions
+name: Keep length-matching buses in the phase declared by the full memory TSX
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,7 +6,62 @@ permissions:
   contents: read
   actions: read
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/core
+          ref: 5a63088923952a66607b97bce64cbf93e88a5189
+          path: core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/fanout-solver
+          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
+          path: fanout
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - working-directory: fanout
+        run: |
+          bun install --frozen-lockfile
+          bun test tests/icepi-emmc-plane-site.test.ts
+          mkdir -p ../packages
+          npm pack --pack-destination ../packages --silent
+      - working-directory: core
+        name: Build Core with the plane fanout solver
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
+          const manifest = JSON.parse(readFileSync("package.json","utf8"))
+          manifest.overrides = { ...manifest.overrides, rollup: "4.44.1" }
+          manifest.devDependencies["@tscircuit/fanout-solver"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-fanout-solver-"))
+          writeFileSync("package.json", JSON.stringify(manifest))
+          JS
+          bun install
+          python3 - <<'PY'
+          from pathlib import Path
+          file=Path("lib/components/primitive-components/Breakout/create-implicit-breakout-point-solver-input.ts")
+          src=file.read_text()
+          start=src.index("const getImplicitBreakoutSolverBuses = ")
+          before="    if (bus.getSubcircuit().subcircuit_id !== subcircuitId) continue"
+          where=src.index(before,start)+len(before)
+          file.write_text(src[:where]+"\n    if (bus._parsedProps.routingPhaseIndex !== undefined) continue"+src[where:])
+          PY
+          python3 ../scripts/scope-declared-matching-buses.py
+          bun test tests/features/autoroutingphase-bus-routing-phase.test.tsx tests/breakout/custom-implicit-breakout-point-solver.test.tsx
+          bun run build
+          npm pack --pack-destination ../packages --silent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-scoped-buses
+          path: packages/*.tgz
   regional:
+    needs: build
     strategy:
       fail-fast: false
       matrix:
@@ -30,9 +85,7 @@ jobs:
           path: packages
       - uses: actions/download-artifact@v4
         with:
-          name: core-implicit-fanout
-          run-id: 46614161843
-          github-token: ${{ github.token }}
+          name: core-scoped-buses
           path: core-package
       - name: Install the SDK with the integration build
         run: |
@@ -56,5 +109,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: memory-regions-${{ matrix.mode }}
+          name: scoped-regions-${{ matrix.mode }}
           path: routing-results
