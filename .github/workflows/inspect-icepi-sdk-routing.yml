@@ -1,4 +1,4 @@
-name: Cold-route current Core with independently measured DDR copper contacts
+name: Identify exactly what blocks the remaining BGA pad exits
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,23 +6,23 @@ permissions:
   contents: read
   actions: read
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  prepare:
+    strategy:
+      fail-fast: false
+      matrix:
+        schedule: [local,package-edge]
+    env:
+      INITIAL: ${{ matrix.schedule }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/core
-          ref: a7a170169a4a5018ff7b4bf4917b8d2cd4921642
-          path: core
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
+          repository: tscircuit/checks
+          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
+          path: checks
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -30,149 +30,54 @@ jobs:
           ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
           path: bus-solver
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/bga-escape-routing-solver
+          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
+          path: bga
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - working-directory: fanout
-        run: |
-          bun install --frozen-lockfile
-          bun test tests/icepi-emmc-plane-site.test.ts
-          mkdir -p ../packages
-          npm pack --pack-destination ../packages --silent
-      - run: |
-          python3 scripts/include-stackup-in-route-length.py
-          python3 scripts/fit-physical-contact-windows.py
-          sed -i 's/this.viaCost = this.viaDiameter/this.viaCost = Math.max(this.viaDiameter, Math.max(0,...Object.values(input.copperLayerDepthsMm ?? {})) - Math.min(0,...Object.values(input.copperLayerDepthsMm ?? {})))/' bus-solver/lib/routed-bus-lengths/length-search-grid.ts
-          python3 scripts/pass-copper-layer-depths.py
-          cd core
-          git apply --check ../scripts/ordinary-power-pads-on-current-core.patch
-          git apply ../scripts/ordinary-power-pads-on-current-core.patch
+        with: {bun-version: 1.4.2}
+      - uses: actions/download-artifact@v4
+        with:
+          name: cold-protected-memory-io-peripherals-first
+          run-id: 46653731680
+          github-token: ${{ github.token }}
+          path: fresh
+      - uses: actions/download-artifact@v4
+        with:
+          name: prepared-current-ordinary-and-planes
+          run-id: 46654111675
+          github-token: ${{ github.token }}
+          path: prepared
       - working-directory: bus-solver
-        run: |
-          bun install --frozen-lockfile
-          bun run typecheck
-          bun test tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
-      - name: Bundle the candidate solver from source for the Core integration run
-        run: |
-          bun build scripts/route-joint-buses-with-layer-depth.ts --target=browser --external=@tscircuit/capacity-autorouter --outfile=core/lib/utils/autorouting/route-plane-and-timing-buses.js
-          python3 scripts/integrate-plane-and-timing-buses.py
+        run: bun install --frozen-lockfile
+      - working-directory: bga
+        run: bun install --frozen-lockfile
       - uses: actions/download-artifact@v4
         with:
-          name: router-with-ordinary-gap-clearance
-          run-id: 46678349699
+          name: routed-ddr-after-copper-contacts-nominal-contact
+          run-id: 46681425750
           github-token: ${{ github.token }}
-          path: packages
-      - working-directory: core
-        name: Build Core with the plane fanout solver
-        run: |
-          node --input-type=module <<'JS'
-          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
-          const manifest = JSON.parse(readFileSync("package.json","utf8"))
-          manifest.overrides = { ...manifest.overrides, rollup: "4.44.1" }
-          manifest.devDependencies["@tscircuit/capacity-autorouter"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-capacity-autorouter-"))
-          manifest.devDependencies["@tscircuit/fanout-solver"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-fanout-solver-"))
-          writeFileSync("package.json", JSON.stringify(manifest))
-          JS
-          git apply --check ../scripts/pr-5981-routing-ownership.patch
-          git apply ../scripts/pr-5981-routing-ownership.patch
-          python3 ../scripts/retain-completed-joint-phase.py
-          bun install
-          bun run build
-          npm pack --pack-destination ../packages --silent
+          path: height
+      - run: |
+          if [ "${{ matrix.schedule }}" = package-edge ]; then sed -i 's/const maxSteps = 3 \* cellsPerBallPitch/const maxSteps = Math.max(grid.columns, grid.rows)/' bga/lib/bga-escape-routing/findTerminalEscape.ts; fi
+          bun scripts/audit-terminal-trace-width.ts
       - uses: actions/upload-artifact@v4
         with:
-          name: current-core-with-physical-ddr-lengths
-          path: packages/*.tgz
-  cold:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        order: [peripherals-first]
-    env:
-      MEMORY_SUPPLIES: cpu-supply
-      ICEPI_IO_ORDER: ${{ matrix.order }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 185
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-      - uses: actions/download-artifact@v4
-        with:
-          name: router-with-ordinary-gap-clearance
-          run-id: 46678349699
-          github-token: ${{ github.token }}
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: current-core-with-physical-ddr-lengths
-          path: core-package
-      - uses: actions/checkout@v4
-        with:
-          ref: 00d1c1497e3513ce8e51d52779985dc9e4e70859
-          path: source-board
-          persist-credentials: false
-      - name: Use the complete source placement and normal TSX entry point
-        run: |
-          cp source-board/circuits/icepi-{sbc,ddr-routing,power-fanout}.tsx circuits/
-          cp source-board/scripts/inspect-icepi-sdk-routing.tsx scripts/
-      - name: Install the SDK with the integration build
-        run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=30s 170m bun scripts/inspect-icepi-sdk-routing.tsx
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: cold-sdk-copper-layer-height-${{ matrix.order }}
-          path: routing-results
-  validate:
-    needs: cold
-    if: always()
+          name: audited-bga-pad-access-${{ matrix.schedule }}
+          path: access.json
+  source-measurements:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - uses: actions/download-artifact@v4
-        with: {name: cold-sdk-copper-layer-height-peripherals-first, path: fresh}
       - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
           sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
-          mkdir -p native
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          python3 scripts/prepare-produced-copper.py
-          /usr/bin/python3 scripts/check-pure-tsx-board.py
-          /usr/bin/python3 scripts/measure-native-project-ddr.py
+          mkdir -p original
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o original/cm0.kicad_pcb
+          /usr/bin/python3 scripts/compare-routed-source-manufacturing.py
       - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: native-cold-board-with-height, path: native}
-      - name: Require full connectivity, copper clearance and timing
-        run: |
-          python3 - <<'PY'
-          import json,pathlib
-          read=lambda p:json.loads(pathlib.Path(p).read_text())
-          assert not read("fresh/summary.json")["routingErrors"]
-          assert not read("native/drc.json")["unconnected_items"]
-          assert not read("native/drc.json")["violations"]
-          t=read("native/project-timing.json")
-          assert all(r["passed"] for r in t["rules"]+t["stackupPadRules"])
-          PY
+        with: {name: source-escape-properties, path: original/pad-escape-properties.json}
