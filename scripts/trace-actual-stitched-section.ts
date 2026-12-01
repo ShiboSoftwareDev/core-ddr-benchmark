@@ -22,3 +22,14 @@ if(suspect){
  mkdirSync("../calculated",{recursive:true})
  writeFileSync("../calculated/stitch.json.gz",gzipSync(JSON.stringify({trace:input.traces.find(t=>t.pcb_trace_id===suspect.traceId),section:suspect,stitched:p.highDensityStitchSolver?.mergedHdRoutes})))
 }
+
+import {MultipleHighDensityRouteStitchSolver3 as Stitch} from "../lib/solvers/RouteStitchingSolver/MultipleHighDensityRouteStitchSolver3"
+if(globalThis.actualStitchParams&&suspect) {
+ const actual=globalThis.actualStitchParams
+ writeFileSync("../calculated/only-actual-stitch.json.gz",gzipSync(JSON.stringify({actual,suspect})))
+ for(const correct of [false,true])for(const same of [false,true]){
+  const data={...actual,connections:correct?[suspect.connection]:actual.connections,preferSameLayerTerminalEndpoints:same,allowedLayerTransitionPointKeys:new Set(actual.allowedLayerTransitionPointKeys)}
+  const s=new Stitch(data);s.solve()
+  console.log("STITCH_CONTROL_TERMINALS",JSON.stringify({correct,same,solved:s.solved,error:s.error,routes:s.mergedHdRoutes.map(r=>({first:r.route[0],last:r.route.at(-1),n:r.route.length}))}))
+ }
+}
