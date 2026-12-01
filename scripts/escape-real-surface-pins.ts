@@ -1,5 +1,7 @@
 import {readFileSync,writeFileSync} from "node:fs"
 import {gzipSync,gunzipSync} from "node:zlib"
+import {getFullConnectivityMapFromCircuitJson} from "../checks/node_modules/circuit-json-to-connectivity-map"
+import {validateRoutedCopperDrc} from "../bus-solver/node_modules/@tscircuit/fanout-solver"
 import {BgaRoutingGrid} from "../bga/lib/bga-escape-routing/BgaRoutingGrid"
 import {BgaRoutingCopper} from "../bga/lib/bga-escape-routing/BgaRoutingCopper"
 import {findTerminalEscape} from "../bga/lib/bga-escape-routing/findTerminalEscape"
@@ -12,6 +14,14 @@ const native=rows.map(r=>({...r.conn,label:r.name,group:r.group})).concat(board.
 const coords=p=>p.x.toFixed(5)+"/"+p.y.toFixed(5)
 const physical=new Map(circuit.filter(e=>e.type==="pcb_component").map(c=>[c.pcb_component_id,c.source_component_id]))
 const partName=new Map(circuit.filter(e=>e.type==="source_component").map(c=>[c.source_component_id,c.name]))
+const connectivity=getFullConnectivityMapFromCircuitJson(circuit)
+const owners=new Map(native.map(c=>[connectivity.getNetConnectedToId(c.name),c.name]))
+const named=t=>({...t,connection_name:owners.get(connectivity.getNetConnectedToId(t.connection_name))??t.connection_name,route:t.route.map(p=>p.route_type==="via"?{...p,layers:["top","inner1","inner2","bottom"]}:p)})
+const stock=read("native-storage/phase-5-output.json.gz").traces
+const storageNames=new Set(board.connections.map(c=>c.name))
+const earlier=new Set(board.traces.map(t=>t.pcb_trace_id))
+const trunks=stock.filter(t=>storageNames.has(t.connection_name)&&!earlier.has(t.pcb_trace_id)).map(named)
+const prior=board.traces.map(named),displaced=new Set(),failReasons={}
 const originals=new Set(board.traces.flatMap(t=>[coords(t.route[0]),coords(t.route.at(-1))]))
 const generated=[],stack=["top","inner1","inner2","bottom"],reports=[]
 for(const part of layout.parts.filter(p=>/bga/i.test(p.footprint))){
@@ -23,29 +33,54 @@ for(const part of layout.parts.filter(p=>/bga/i.test(p.footprint))){
  const axis=unique(pads.map(p=>p.center.x)),gaps=axis.slice(1).map((x,i)=>+(x-axis[i]).toFixed(5)).filter(x=>x>.15)
  const pitch=gaps.toSorted((a,b)=>gaps.filter(x=>x===b).length-gaps.filter(x=>x===a).length)[0]
  const bga={center:pads[0].center,pitch}
- const cons=native.map(c=>({...c,pointsToConnect:c.pointsToConnect.filter(p=>centers.has(coords(p))&&!originals.has(coords(p)))})).filter(c=>c.pointsToConnect.length&&(process.env.INITIAL==="signals-and-supply"||c.group!=="Supply"))
+ const cons=native.map(c=>({...c,pointsToConnect:c.pointsToConnect.filter(p=>centers.has(coords(p))&&!originals.has(coords(p)))})).filter(c=>c.pointsToConnect.length&&(c.group!=="Supply"&&(process.env.INITIAL==="signals"||c.group!=="Storage")))
  if(!cons.length)continue
  const dimensions={...board,connections:cons,traceClearance:board.minTraceToPadEdgeClearance,viaToPadClearance:board.minViaEdgeToPadEdgeClearance,via:{padDiameter:board.minViaPadDiameter,holeDiameter:board.minViaHoleDiameter},fixedTraces:[]}
  const request={board:dimensions,bga,signalLayers:[0,1,2,3]},grid=new BgaRoutingGrid(request)
  if(!grid.fitsMemoryBudget())throw Error("Not a local component raster: "+JSON.stringify({part:part.name,pitch,cols:grid.columns,rows:grid.rows}))
  const copper=new BgaRoutingCopper(grid,dimensions),owner=new Map(cons.map((c,i)=>[c.name,i+1]))
- for(const t of [...board.traces,...generated])copper.markRoute(t.route,owner.get(t.connection_name)??-1)
+ for(const t of [...prior,...generated])copper.markRoute(t.route,owner.get(t.connection_name)??-1)
  const terminals=cons.flatMap((c,i)=>c.pointsToConnect.map(p=>({connection:c,point:p,owner:i+1,width:grid.widthByConnectionName.get(c.name),cell:grid.getCell(p,p.layer==="bottom"?3:0),terminalId:p.pcb_port_id})))
  const options=terminals.map(t=>({t,...findTerminalEscape({terminal:t,countSites:true},copper)})).sort((a,b)=>a.count-b.count||b.distance-a.distance||a.t.terminalId.localeCompare(b.t.terminalId))
  const escaped=[],blocked=[],invalid=[]
  for(const o of options){
-   const t=o.t,found=findTerminalEscape({terminal:t,countSites:false},copper)
-   if(!found.escape){blocked.push(t.connection.label);continue}
-   const route=getReservedEscapeRoute({...t,...found.escape},copper).map(p=>p.route_type==="via"?{...p,layers:stack}:p)
-   const trace={type:"pcb_trace",pcb_trace_id:"auto-bga-"+t.terminalId,connection_name:t.connection.name,route}
-   const owned=[...board.traces,...generated],state={...board,buses:[],connections:[t.connection],traces:owned}
-   const checked=new RoutedBusCopper(state,owned)
-   if(checked.hasConflict(trace,owned)||!checked.clearsBoard(trace)||checked.isSelfShort(trace)){invalid.push(t.connection.label);continue}
-   route[0].start_pcb_port_id=t.terminalId
-   copper.markRoute(route,t.owner);generated.push(trace);escaped.push(t.terminalId)
+   const t=o.t,owned=[...prior,...generated],state={...board,buses:[],connections:[t.connection],traces:owned}
+   const checked=new RoutedBusCopper(state,owned),tested=[],reserved=[]
+   let best
+   while(reserved.length<128){
+     const found=findTerminalEscape({terminal:t,countSites:false},copper)
+     if(!found.escape)break
+     const site=found.escape.viaSite
+     reserved.push(site);copper.viaKeepout[site]=1
+     const route=getReservedEscapeRoute({...t,...found.escape},copper).map(p=>p.route_type==="via"?{...p,layers:stack}:p)
+     const trace={type:"pcb_trace",pcb_trace_id:"auto-bga-"+t.terminalId,connection_name:t.connection.name,route}
+     const clashes=checked.conflicts(trace,owned),onBoard=checked.clearsBoard(trace),self=checked.isSelfShort(trace)
+     if(clashes.length||!onBoard||self){
+       if(tested.length===0){
+        const detail=!onBoard?validateRoutedCopperDrc({inputSrj:checked.drcBoard,routedSrj:{...checked.drcBoard,traces:[trace]},clearance:checked.clearance,allowBlindAndBuriedVias:false}):undefined
+        const reason=clashes.length?"trace":self?"self":"board"
+        failReasons[reason]=(failReasons[reason]??0)+1
+        if(failReasons[reason]<=4)console.log("REJECTED_FIRST_VIA",JSON.stringify({label:t.connection.label,site,reason,clashes:clashes.slice(0,3).map(q=>q.pcb_trace_id),issues:detail?.issues?.slice(0,2),route}).slice(0,2000))
+       }
+       tested.push(site);continue
+     }
+     const affected=process.env.INITIAL==="signals"?[]:checked.conflicts(trace,trunks).map(q=>q.connection_name)
+     const cost=new Set(affected.filter(n=>!displaced.has(n))).size
+     if(!best||cost<best.cost)best={trace,affected,cost}
+     if(!affected.length)break
+   }
+   for(const site of reserved)copper.viaKeepout[site]=0
+   if(!best){(tested.length?invalid:blocked).push(t.connection.label);continue}
+   if(process.env.INITIAL==="crowded-pads" && best.affected.length===0)continue
+   const trace=best.trace
+   trace.route[0].start_pcb_port_id=t.terminalId
+   for(const id of best.affected)displaced.add(id)
+   copper.markRoute(trace.route,t.owner);generated.push(trace);escaped.push(t.terminalId)
  }
  const record={part:part.name,pitch,pads:terminals.length,clearInitially:options.filter(o=>o.count).length,escaped:escaped.length,blocked,invalid}
  reports.push(record);console.log("EARLY_NATIVE_BGA_EXITS",JSON.stringify(record))
 }
-save("fresh/automatic-escapes.json.gz",generated)
+const reusable=process.env.INITIAL==="signals"?[]:trunks.filter(t=>!displaced.has(t.connection_name))
+console.log("STORAGE_OWNERS_PRESERVED",JSON.stringify({proposed:trunks.length,retained:reusable.length,displaced:[...displaced].map(n=>labels.get(n)),failReasons}))
+save("fresh/automatic-escapes.json.gz",[...generated,...reusable])
 console.log("AUTOMATIC_ESCAPES",generated.length)

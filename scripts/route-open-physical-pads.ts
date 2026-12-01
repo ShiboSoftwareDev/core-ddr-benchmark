@@ -156,7 +156,7 @@ for(const row of rows.toSorted((a,b)=>score(a)-score(b))){
  pairs.sort((a,b)=>a.d-b.d)
  const failures=new Map(),seen=new Set()
  let attempts=0,routed=0
- const maxTries=row.group?35:150
+ const maxTries=row.group?24:85
  for(const {a,b,d} of pairs){
   const left=root(a.root),right=root(b.root)
   if(left===right)continue
@@ -168,7 +168,7 @@ for(const row of rows.toSorted((a,b)=>score(a)-score(b))){
   let track
   try{track=searchPair(pair,row.conn.name)}catch(e){console.log("PAIR_EXCEPTION",row.name,pair.name,String(e))}
   if(!track){failures.set(pairKey,(failures.get(pairKey)??0)+1);continue}
-  track.pcb_trace_id="refilled-open-pads-"+newRoutes.length
+  track.pcb_trace_id="routed-island-"+newRoutes.length
   track.connection_name=row.conn.name
   all.push(track);newRoutes.push(track);groups.set(left,right);routed++
   console.log("ROUTED_POWER_ISLAND",row.name,attempts,d.toFixed(2),newRoutes.length)

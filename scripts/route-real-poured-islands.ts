@@ -8,7 +8,7 @@ import {fixedCopper,VectorScene,clearanceToCopper} from "../../bus-solver/lib/ve
 import {CopperIndex} from "../../bus-solver/lib/copper-index"
 import {boardSegmentIsClear} from "../../bus-solver/lib/board-outline"
 const read=p=>JSON.parse(gunzipSync(readFileSync("../"+p)).toString())
-const base=read("fresh/current-input.json.gz"),circuit=read("fresh/refilled-circuit.json.gz").map(e=>e.type==="pcb_plated_hole"&&["hole_with_polygon_pad","pill_hole_with_rect_pad","circular_hole_with_rect_pad"].includes(e.shape)?{...e,hole_offset_x:e.hole_offset_x??0,hole_offset_y:e.hole_offset_y??0}:e)
+const base=read("fresh/current-input.json.gz"),circuit=read("fresh/augmented-circuit.json.gz").map(e=>e.type==="pcb_plated_hole"&&["hole_with_polygon_pad","pill_hole_with_rect_pad","circular_hole_with_rect_pad"].includes(e.shape)?{...e,hole_offset_x:e.hole_offset_x??0,hole_offset_y:e.hole_offset_y??0}:e)
 const physicalInput=base,physicalCircuit=circuit,physicalLayout=read("circuits/icepi-sbc.json.gz")
 const physicalGraphics=JSON.parse(readFileSync(process.cwd().endsWith("/checks")?"../fresh/physical-graphics.json":"fresh/physical-graphics.json","utf8"))
 const more=physicalGraphics.flatMap((g,i)=>g.path.slice(1).map((b,j)=>({type:"pcb_trace",pcb_trace_id:"component-graphic-"+i+"-"+j,connection_name:"@fabricated-graphic-"+i,route:[g.path[j],b].map(p=>({...p,layer:g.layer,route_type:"wire",width:g.width}))})))
@@ -25,7 +25,7 @@ console.log("SCENE_PHYSICAL_COPPER",JSON.stringify({graphics:physicalGraphics.le
 
 const rows=read("prepared/remaining.json.gz").filter(r=>r.group==="Supply")
 const srj=base,netMap=getFullConnectivityMapFromCircuitJson(circuit)
-netMap.addConnections(read("fresh/extra-edges.json.gz"))
+netMap.addConnections(read("fresh/extra-connectivity.json.gz"))
 const id=n=>netMap.getNetConnectedToId(n)??n,geo=getCopperPourConnectivity(circuit,netMap)
 const pours=circuit.filter(e=>e.type==="pcb_copper_pour").map(e=>({source:e,root:geo.physicalRoots.get(e.pcb_copper_pour_id),poly:getPourPolygon(e)}))
 const stack=["top","inner1","inner2","bottom"],rules={clear:srj.minTraceToPadEdgeClearance,via:srj.minViaPadDiameter,hole:srj.minViaHoleDiameter,viaPad:srj.minViaEdgeToPadEdgeClearance,holeHole:srj.minViaHoleEdgeToViaHoleEdgeClearance}
@@ -115,7 +115,7 @@ for(const row of rows.toSorted((a,b)=>a.conn.pointsToConnect.length-b.conn.point
    if(v&&newVias.some(o=>distance(o,v)<rules.hole+rules.holeHole-1e-7))continue
    if(v)newVias.push(v)
    parents.set(a,b)
-   const t={type:"pcb_trace",pcb_trace_id:"refilled-plane-island-"+plans.length,connection_name:net,route}
+   const t={type:"pcb_trace",pcb_trace_id:"plane-island-"+plans.length,connection_name:net,route}
    plans.push(t);used.push(t)
  }
  const extra=[]
@@ -139,6 +139,6 @@ for(const row of rows.toSorted((a,b)=>a.conn.pointsToConnect.length-b.conn.point
 }
 mkdirSync("../result",{recursive:true})
 writeFileSync("../result/remaining-rails.json.gz",gzipSync(JSON.stringify(remainingRails)))
-writeFileSync("../result/generated-processor.json.gz",gzipSync(JSON.stringify([...read("previous/generated-processor.json.gz"),...plans])))
+writeFileSync("../result/generated-processor.json.gz",gzipSync(JSON.stringify([...read("fresh/automatic-escapes.json.gz"),...plans])))
 writeFileSync("../result/after.json.gz",gzipSync(JSON.stringify([...fixed,...plans])))
 console.log("NATIVE_AUTO_PLANE_ROUTES",plans.length)
