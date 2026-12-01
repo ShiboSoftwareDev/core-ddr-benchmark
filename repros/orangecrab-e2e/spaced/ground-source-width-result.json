@@ -1,0 +1,62 @@
+{
+  "fixture": "1c0d1027f7619fab330de6bf7e374d97b92f6738",
+  "hardware": "c511d569fe2af39467041f888bc231020f40c6ac",
+  "tscircuit": "0.0.3306",
+  "core": "5bf5a9753d354fa18bc808d4f5178946089df4f6",
+  "autorouter": "2f14d0202ef2e3cb7791c1bf8caec68b0bc85003",
+  "fanoutBefore": "7ed7a8c16db6a9058b716914f889534d706c846a",
+  "fanoutAfter": "9e72740ca05a9d29cccccaa6365b88765c7495b9",
+  "board": {
+    "components": 163,
+    "padsAndHoles": 893,
+    "sourceNets": 170,
+    "multiterminalNets": 152
+  },
+  "phase": "GND surface pads to the inner1 plane",
+  "copperAtStart": {
+    "traces": 0,
+    "vias": 0,
+    "preloaded": 0
+  },
+  "plane": {
+    "net": "GND",
+    "layer": "inner1",
+    "outline": "spaced board outline",
+    "clearanceMm": 0.1,
+    "nominalNetWidthMm": 0.15,
+    "nativeEscapeWidthMm": 0.089,
+    "boardMinimumWidthMm": 0.0889
+  },
+  "input": {
+    "surfacePadEscapes": 252,
+    "nativeGroundTerminals": 254
+  },
+  "before": {
+    "lastRetainedSurfaceEscapes": 181,
+    "publishedTraces": 0,
+    "failedValidation": "trace-plan-mismatch",
+    "offendingPad": "C14.2"
+  },
+  "after": {
+    "publishedSurfaceEscapes": 252,
+    "connectedNativeGroundTerminals": 254,
+    "sourceWidthsMm": [
+      0.089
+    ],
+    "vias": 182,
+    "nativeMembershipErrors": [],
+    "nativeGeometryErrors": [],
+    "physicalFindings": {
+      "routing": 0,
+      "overlap": 0,
+      "padTrace": 0,
+      "viaTrace": 0,
+      "viaPad": 0,
+      "viaSpacing": 0,
+      "contiguous": 0,
+      "viaInPad": 0,
+      "holeTrace": 0
+    }
+  },
+  "scope": "The images show the ground phase on the full board. Other nets and DDR timing are assessed in later phases."
+}
