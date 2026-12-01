@@ -1,4 +1,4 @@
-name: Verify the reduced via case and a finite search around displaced bus lanes
+name: Capture the timed DDR search after routing the 18 storage nets
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,79 +6,35 @@ permissions:
   contents: read
   actions: read
 jobs:
-  repair:
-    strategy:
-      fail-fast: false
-      matrix:
-        input: [original, joined]
+  capture:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
-          path: autorouter
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: strict-ddr-via-boundary
-          run-id: 46615250283
-          github-token: ${{ github.token }}
-          path: joint
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
-      - run: cp scripts/reduce-icepi-saved-via.ts autorouter/scripts/
-      - working-directory: autorouter
-        run: bun install --frozen-lockfile
-      - if: matrix.input == 'joined'
-        working-directory: autorouter
-        run: git apply ../scripts/icepi-preload-via.patch
-      - working-directory: autorouter
-        run: bun scripts/reduce-icepi-saved-via.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: reduced-saved-via-${{ matrix.input }}
-          path: results/
-          if-no-files-found: ignore
-  measure:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [finite-search]
-    env:
-      VARIANT: ${{ matrix.variant }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 23efe688dcfe107e503b961fa13cd66f63c8f03e
-          path: bus-solver
-          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: icepi-integrated-stack
-          run-id: 46598711589
+          name: latest-tested-router
+          run-id: 46616321426
           github-token: ${{ github.token }}
-          path: captured
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - run: node scripts/test-finite-carrier-search.mjs
-      - working-directory: bus-solver
-        run: |
-          bun install --frozen-lockfile
-          bun run typecheck
-          bun test tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
-      - run: bun scripts/measure-icepi-bus-ablation.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
+          path: packages
+      - uses: actions/download-artifact@v4
         with:
-          name: bus-repair-${{ matrix.variant }}
-          path: candidate
+          name: fresh-full-board-storage-first
+          run-id: 46614161843
+          github-token: ${{ github.token }}
+          path: fresh
+      - run: |
+          node --input-type=module <<'JS'
+          import {readdirSync,writeFileSync} from "node:fs"
+          const tar=readdirSync("packages").find(n=>n.endsWith(".tgz"))
+          writeFileSync("package.json", JSON.stringify({ name:"storage-matcher-capture",private:true,type:"module",dependencies:{"@tscircuit/capacity-autorouter":"file:./packages/"+tar} }))
+          JS
+          bun install
+      - run: bun scripts/capture-icepi-storage-matcher.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: storage-ddr-length-input
+          path: capture
