@@ -1,4 +1,4 @@
-name: Test the power plane solver on the full iCE/Pi placement
+name: Ablate redundant carrier rerouting before packaging the bus fix
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,117 +6,41 @@ permissions:
   contents: read
   actions: read
 jobs:
-  build:
+  measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/core
-          ref: 5a63088923952a66607b97bce64cbf93e88a5189
-          path: core
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - working-directory: fanout
-        run: |
-          bun install --frozen-lockfile
-          bun test tests/icepi-emmc-plane-site.test.ts
-          mkdir -p ../packages
-          npm pack --pack-destination ../packages --silent
-      - working-directory: core
-        name: Build Core with the plane fanout solver
-        run: |
-          node --input-type=module <<'JS'
-          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
-          const manifest = JSON.parse(readFileSync("package.json","utf8"))
-          manifest.overrides = { ...manifest.overrides, rollup: "4.44.1" }
-          manifest.devDependencies["@tscircuit/fanout-solver"] = "file:../packages/" + readdirSync("../packages").find(name => name.startsWith("tscircuit-fanout-solver-"))
-          writeFileSync("package.json", JSON.stringify(manifest))
-          JS
-          bun install
-          bun run build
-          npm pack --pack-destination ../packages --silent
-      - uses: actions/upload-artifact@v4
-        with:
-          name: core-plane-fanout
-          path: packages/*.tgz
-  route:
-    needs: build
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        order: [ddr-first, plane-first]
+        variant: [single-group-repair, single-group-and-width, wide-bend-preference]
     env:
-      ICEPI_PHASE_ORDER: ${{ matrix.order }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-      - uses: actions/download-artifact@v4
-        with:
-          name: latest-tested-router
-          run-id: 46606102674
-          github-token: ${{ github.token }}
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: core-plane-fanout
-          path: core-package
-      - name: Install the SDK with the integration build
-        run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3305", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: fresh-full-board-${{ matrix.order }}
-          path: routing-results
-  reference-lengths:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+      VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/bus-lanes-solver
+          ref: 9c857a6aaa086c82f1610a4d9d33dfd0b91f38ea
+          path: bus-solver
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: native-ddr-audit
-          run-id: 46608150179
+          name: icepi-integrated-stack
+          run-id: 46598711589
           github-token: ${{ github.token }}
-          path: native
-      - uses: actions/download-artifact@v4
+          path: captured
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - run: node scripts/ablate-icepi-bus-repair.mjs
+      - working-directory: bus-solver
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun test tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
+      - run: bun scripts/measure-icepi-bus-ablation.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: fresh-full-board
-          run-id: 46605127554
-          github-token: ${{ github.token }}
-          path: fresh
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get install --no-install-recommends -y kicad
-      - run: /usr/bin/python3 scripts/compare-icepi-native-lengths.py
+          name: bus-repair-${{ matrix.variant }}
+          path: candidate
