@@ -1,4 +1,4 @@
-name: Preserve physical access to the H3 DDR power bank at board entry
+name: Measure ordinary routing through copper islands already filled by Core
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,55 +6,135 @@ permissions:
   contents: read
   actions: read
 jobs:
-  route:
+  islands:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/checks
+          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
+          path: checks
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-full-board
+          run-id: 46606102674
+          github-token: ${{ github.token }}
+          path: fresh
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - run: |
+          mkdir -p checks/scripts
+          cp scripts/measure-icepi-pour-islands.ts checks/scripts/
+      - working-directory: checks
+        run: |
+          bun install --frozen-lockfile
+          cp ../scripts/icepi-arc-distance.ts lib/copper-pour-connectivity/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("lib/copper-pour-connectivity/create-copper-polygon-contact-tester.ts")
+          s=p.read_text()
+          needle="if (edge.distanceTo(candidate.shape)[0] <= tolerance) return true"
+          assert needle in s
+          s='import { arcDistance } from "./icepi-arc-distance"\nlet retried = 0\n'+s.replace(needle,'''try {
+                    if (edge.distanceTo(candidate.shape)[0] <= tolerance) return true
+                  } catch (error) {
+                    if (retried < 2) console.log("BOUNDARY_ERROR",JSON.stringify({edge:edge.toJSON(), candidate:candidate.shape.toJSON(), edgeName:edge.name, other:candidate.shape.name}))
+                    if (edge.name !== "arc" || candidate.shape.name !== "arc") throw error
+                    const distance = arcDistance(edge, candidate.shape)
+                    if (!Number.isFinite(distance)) throw error
+                    if (retried++ < 3) console.log("ARC_BOUNDARY", JSON.stringify({a:edge.toJSON(), b:candidate.shape.toJSON(),distance,tolerance}))
+                    if (distance <= tolerance) return true
+                  }''')
+          p.write_text(s)
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("node_modules/@flatten-js/core/dist/main.mjs")
+          s=p.read_text()
+          old="let a = (r1 * r1) / (2 * dist) - (r2 * r2) / (2 * dist) + dist / 2;"
+          assert old in s
+          s=s.replace(old,"let a = ((r1 - r2) * (r1 + r2) / dist + dist) / 2;")
+          old="let h = Math.sqrt(r1 * r1 - a * a);"
+          assert old in s
+          s=s.replace(old,'''if (!Number.isFinite(a) || Math.abs(a) > r1) {
+                if (!globalThis.icePiFirstCircle) { globalThis.icePiFirstCircle = true; console.log("CIRCLE_INTERSECTION",JSON.stringify({r1,r2,dist,a,c1:circle1.pc,c2:circle2.pc})) }
+              }
+              let h = Math.sqrt(Math.max(0, (r1 - a) * (r1 + a)));''')
+          p.write_text(s)
+          PY
+          bun scripts/measure-icepi-pour-islands.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: actual-pour-connectivity
+          path: prepared
+  diagnose:
+    needs: islands
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
-        order: [bank-ddr-storage, bank-storage-ddr]
+        sample: [all, power]
     env:
-      ICEPI_PHASE_ORDER: ${{ matrix.order }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
+      SAMPLE: ${{ matrix.sample }}
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
         with:
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
+        with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: latest-tested-router
-          run-id: 46616321426
+          name: fresh-full-board
+          run-id: 46606102674
           github-token: ${{ github.token }}
-          path: packages
+          path: fresh
       - uses: actions/download-artifact@v4
         with:
-          name: core-plane-fanout
-          run-id: 46610129023
-          github-token: ${{ github.token }}
-          path: core-package
-      - name: Install the SDK with the integration build
-        run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3305", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
+          name: actual-pour-connectivity
+          path: prepared
+      - run: cp prepared/phase-2-input.json.gz fresh/phase-2-input.json.gz
+      - working-directory: autorouter
+        run: bun install --frozen-lockfile
+      - run: cp scripts/trace-icepi-ordinary-stages.ts autorouter/scripts/
+      - name: Solve the ordinary phase with phase transition logging
+        working-directory: autorouter
+        run: timeout 23m bun scripts/trace-icepi-ordinary-stages.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fresh-full-board-${{ matrix.order }}
-          path: routing-results
+          name: ordinary-calculated-${{ matrix.sample }}
+          path: calculated/
+          if-no-files-found: ignore
+  exports:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-kicad-project
+          run-id: 46616624910
+          github-token: ${{ github.token }}
+          path: exported
+      - run: |
+          python3 - <<'PY'
+          import json,re,collections
+          from pathlib import Path
+          text=Path("exported/icepi.kicad_pcb").read_text()
+          r=json.loads(Path("exported/export-drc.json").read_text())
+          for k in ["clearance","hole_clearance","zones_intersect"]:
+            for e in [v for v in r["violations"] if v["type"]==k][:3]:
+              print("EXPORTED_VIOLATION",k,e["description"], [i.get("description") for i in e["items"]])
+          print("PAD_STYLES",collections.Counter(re.findall(r'\(pad\s+"?[^"\s)]*"?\s+([a-z_]+)\s+([a-z_]+)',text)))
+          PY
