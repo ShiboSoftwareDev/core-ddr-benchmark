@@ -11,9 +11,20 @@ const before=[...problem.routedTraces],windows0=getRoutedLengthWindows(problem.i
 const affected=new Set(windows0.map(w=>w.trace.pcb_trace_id))
 const fixed=[...(problem.input.traces??[]),...before.filter(t=>!affected.has(t.pcb_trace_id))]
 const cc=new RoutedBusCopper(problem.input,fixed)
-const mismatched=before.filter(t=>{const o=byId.get(t.pcb_trace_id);return !o||[0,-1].some(i=>{const a=o.route.at(i),b=t.route.at(i);return a.layer!==b.layer||Math.hypot(a.x-b.x,a.y-b.y)>1e-6})})
-if(mismatched.length)throw Error("Generated route identities differ "+mismatched.map(t=>t.pcb_trace_id))
-const independent=before.map(t=>({...t,route:byId.get(t.pcb_trace_id).route}))
+function orientedRoute(trace, candidates) {
+  const endsMatch = (a, b) => a?.route_type === "wire" && b?.route_type === "wire" &&
+    a.layer === b.layer && Math.hypot(a.x - b.x, a.y - b.y) < 1e-6
+  const first = trace.route[0], last = trace.route.at(-1)
+  for (const candidate of candidates) {
+    if (candidate.connection_name !== trace.connection_name) continue
+    if (endsMatch(first, candidate.route[0]) && endsMatch(last, candidate.route.at(-1))) return candidate.route
+    if (endsMatch(first, candidate.route.at(-1)) && endsMatch(last, candidate.route[0])) {
+      return [...candidate.route].reverse().map(p => p.route_type === "via" ? { ...p, from_layer: p.to_layer, to_layer: p.from_layer } : p)
+    }
+  }
+}
+const independent=before.map(t=>({...t, route:orientedRoute(t,separate) ?? t.route}))
+console.log("CANDIDATE_IDENTITY", JSON.stringify(before.filter((t,i)=>independent[i].route===t.route).map(t=>({name:t.connection_name,id:t.pcb_trace_id,ends:[t.route[0],t.route.at(-1)]}))))
 function metrics(ts){return windows0.map(w=>{const t=ts.find(t=>t.pcb_trace_id===w.trace.pcb_trace_id);return {name:w.connection.name,window:cc.meetsWindow(w,t),board:cc.clearsBoard(t),short:cc.isSelfShort(t),fixed:cc.conflicts(t,fixed).length,peer:cc.conflicts(t,ts.filter(o=>o!==t)).length}})}
 const n=metrics(before),a=metrics(independent)
 const score=r=>Number(!r.window)+Number(!r.board)+Number(r.short)+r.fixed+r.peer
