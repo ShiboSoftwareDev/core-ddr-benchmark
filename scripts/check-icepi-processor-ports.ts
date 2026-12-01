@@ -6,8 +6,8 @@ const read=name=>JSON.parse(gunzipSync(readFileSync("../fresh/"+name+".json.gz")
 const dir="../calculated"
 mkdirSync(dir,{recursive:true})
 const save=(name,v)=>writeFileSync(dir+"/"+name+".json.gz",gzipSync(JSON.stringify(v)))
-const phase = readdirSync("../fresh").map(p=>p.match(/^phase-(\d+)-input\.json\.gz$/)).filter(Boolean).map(m=>+m[1]).sort((a,b)=>b-a)[0]
-const srj=read("phase-"+phase+"-input")
+const lastInput = readdirSync("../fresh").map(p=>p.match(/^phase-(\d+)-input\.json\.gz$/)).filter(Boolean).map(m=>+m[1]).sort((a,b)=>b-a)[0]
+const srj=read("phase-"+lastInput+"-input")
 const circuit=read("circuit")
 const names=new Map(circuit.filter(e=>e.type==="source_net").map(e=>[e.source_net_id,e.name]))
 const label=c=>names.get(String(c).match(/source_net_\d+/)?.[0])??c
