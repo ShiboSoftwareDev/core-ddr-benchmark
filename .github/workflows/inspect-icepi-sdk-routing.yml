@@ -1,4 +1,4 @@
-name: Verify the current SDK and the DDR interconnect after both physical fanouts
+name: Route the full memory board through public local dogbone and bus-lanes presets
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [surfaces, bus-lanes]
+        mode: [auto-dogbones, dogbones-and-lanes, boundary-and-lanes, integrated-lanes]
     env:
       ICEPI_FANOUT: ${{ matrix.mode }}
     runs-on: ubuntu-latest
@@ -56,43 +56,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-sdk-3306-${{ matrix.mode }}
+          name: native-board-presets-${{ matrix.mode }}
           path: routing-results
-  baseline:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - name: Run the complete original board on the published SDK
-        run: |
-          git fetch --depth 1 origin e50be0de5d1cdc7b97c5f0e012f273900c85ac56
-          git show FETCH_HEAD:circuits/icepi-sbc.tsx > circuits/icepi-sbc.tsx
-          git show FETCH_HEAD:circuits/icepi-ddr-routing.tsx > circuits/icepi-ddr-routing.tsx
-          node -e 'require("node:fs").writeFileSync("package.json", JSON.stringify({private:true,type:"module",dependencies:{tscircuit:"0.0.3306",react:"19.1.0","@tscircuit/math-utils":"0.0.39"}}))'
-          bun install
-          bun scripts/inspect-icepi-sdk-routing.tsx
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: stock-sdk-3306, path: routing-results }
-  handoff:
-    strategy:
-      fail-fast: false
-      matrix:
-        sites: [memory, memory-and-storage]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - uses: actions/download-artifact@v4
-        with:
-          name: joint-fanout-board-${{ matrix.sites }}
-          run-id: 46630150958
-          github-token: ${{ github.token }}
-          path: fresh
-      - run: bun scripts/describe-native-ddr-bridge.ts

@@ -3,8 +3,9 @@ import { IcePiSbcPart } from "./icepi-sbc-part"
 import { icePiSbcLayout, type IcePiFootprint } from "./icepi-sbc-source"
 
 const { parts, nets, pours } = icePiSbcLayout
-const memoryAndStorage = true
-const isWrapped = (part: IcePiFootprint) => part.name === "U1" || part.name === "U2"
+const mode = process.env.ICEPI_FANOUT
+const memoryAndStorage = mode !== "integrated-lanes"
+const isWrapped = (part: IcePiFootprint) => mode !== "integrated-lanes" && (part.name === "U1" || part.name === "U2")
 const planeNets = Object.fromEntries((["inner1","inner2"] as const).map(layer => [
   layer, [...new Set(pours.filter(p => p.layer === layer).map(p => p.selectorName))],
 ]))
@@ -35,8 +36,8 @@ export function IcePiBgaFanout({part}: {part: IcePiFootprint}) {
     return Math.max(...pads.map(p=>p[axis]+radius(p)))-Math.min(...pads.map(p=>p[axis]-radius(p)))
   }
   return <fanout name={part.name + "_fanout"} pcbX={part.x} pcbY={part.y}
-    width={extent("x") + 4.8} height={extent("y") + 4.8} autorouter="fanout"
-    fanoutPourNetMap={planeNets} fanoutRoutingLayers={process.env.ICEPI_FANOUT === "surfaces" ? ["top","bottom"] : ["top","inner1","inner2","bottom"]}>
+    width={extent("x") + 4.8} height={extent("y") + 4.8} autorouter={mode === "boundary-and-lanes" ? "fanout" : "dogbone"}
+    fanoutPourNetMap={planeNets} fanoutRoutingLayers={mode === "boundary-and-lanes" ? ["top","inner1","inner2","bottom"] : ["bottom"]}>
     <IcePiSbcPart part={{...part, x:0, y:0}}/>
     {drops.filter(t => t.part === part.name).map(t => <trace key={t.from} from={t.from} to={t.to}/>)}
   </fanout>
