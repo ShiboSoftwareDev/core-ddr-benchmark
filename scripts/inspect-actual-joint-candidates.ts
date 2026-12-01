@@ -25,6 +25,28 @@ function inspect(t){
 
 const p=new Pipeline(srj)
 let prior,signature
+const seen=new Set()
+globalThis.inspectNativeTrial=(routes,source)=>{
+ const joint=p.pipeline9JointDrcRepairSolver
+ const names=new Set(joint?.movablePreloadedSections?.filter(s=>s.originalTrace.pcb_trace_id===traceId).map(s=>s.syntheticConnectionName)??[])
+ for(const route of routes??[]){
+  if(!names.has(route.connectionName))continue
+  const points=route.route,overlaps=[]
+  for(let i=1;i<points.length;i++)for(let j=1;j<i-1;j++){
+   const a=points[i-1],b=points[i],c=points[j-1],d=points[j]
+   if(a.z!==b.z||a.z!==c.z||a.z!==d.z)continue
+   const dx=b.x-a.x,dy=b.y-a.y,span=Math.hypot(dx,dy)
+   if(span<1e-6)continue
+   const cross=q=>Math.abs((q.x-a.x)*dy-(q.y-a.y)*dx)/span
+   if(cross(c)>1e-6||cross(d)>1e-6)continue
+   const projection=q=>((q.x-a.x)*dx+(q.y-a.y)*dy)/span
+   const lo=Math.min(projection(c),projection(d)),hi=Math.max(projection(c),projection(d))
+   const mm=Math.min(span,hi)-Math.max(0,lo)
+   if(mm>1e-5)overlaps.push({i,j,mm,vertices:[a,b,c,d]})
+  }
+  if(overlaps.length&&!seen.has(source)){seen.add(source);console.log("FIRST_INVALID_REPAIR_CANDIDATE",source,JSON.stringify({name:route.connectionName,overlaps}).slice(0,4200))}
+ }
+}
 const compare=(joint,tag)=>{
  const selected=joint.movablePreloadedSections?.filter(s=>s.originalTrace.pcb_trace_id===traceId)??[]
  if(!selected.length){console.log("NO_MOVABLE_TARGET",tag);return}
