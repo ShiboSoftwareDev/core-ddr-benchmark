@@ -1,4 +1,4 @@
-name: Replay the actual DDR repair handoff and verify the first noncanonical via
+name: Test fanout phase ownership and the H3 storage handoff from TSX
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,51 +6,55 @@ permissions:
   contents: read
   actions: read
 jobs:
-  repair:
+  regional:
     strategy:
       fail-fast: false
       matrix:
-        input: [original, normalized]
+        mode: [dogbone, fanout]
+    env:
+      ICEPI_FANOUT: ${{ matrix.mode }}
     runs-on: ubuntu-latest
-    timeout-minutes: 42
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/checkout@v4
         with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
-          path: autorouter
           persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
       - uses: actions/download-artifact@v4
         with:
-          name: strict-ddr-via-boundary
-          run-id: 46615250283
+          name: latest-tested-router
+          run-id: 46616321426
           github-token: ${{ github.token }}
-          path: joint
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - run: cp scripts/replay-icepi-joint-repair.ts autorouter/scripts/
-      - working-directory: autorouter
-        run: bun install --frozen-lockfile
-      - if: matrix.input == 'normalized'
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-implicit-fanout
+          run-id: 46614161843
+          github-token: ${{ github.token }}
+          path: core-package
+      - name: Install the SDK with the integration build
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          f=Path("autorouter/lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/Pipeline9JointDrcRepairSolver.ts")
-          src=f.read_text()
-          src='import { canonicalizePipeline9HdRoutes } from "./canonicalizePipeline9HdRoutes"\n'+src
-          start=src.index("const combinePreloadedTraceSectionGroup =")
-          a=src.index("  return {\n    connectionName: syntheticConnectionName,",start)
-          b=src.index("\n  }\n}",a)
-          src=src[:a]+src[a:b].replace("  return {\n","  return canonicalizePipeline9HdRoutes([{\n",1)+"\n  }])[0]!"+src[b+4:]
-          f.write_text(src)
-          PY
-      - working-directory: autorouter
-        run: bun scripts/replay-icepi-joint-repair.ts
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3305", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: replayed-ddr-repair-${{ matrix.input }}
-          path: results/
-          if-no-files-found: ignore
+          name: fresh-bga-${{ matrix.mode }}
+          path: routing-results
