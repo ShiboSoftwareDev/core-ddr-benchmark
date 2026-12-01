@@ -1,4 +1,4 @@
-name: Verify physical DDR lengths and run the bus solver regression suite
+name: Inspect generated DDR copper and the three ordinary power endpoints
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -14,16 +14,11 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/download-artifact@v4
         with:
-          name: icepi-integrated-stack
-          run-id: 46598711589
+          name: fresh-full-board
+          run-id: 46605127554
           github-token: ${{ github.token }}
-          path: captured
-      - uses: actions/download-artifact@v4
-        with:
-          name: verified-ddr-measured-order
-          run-id: 46603013558
-          github-token: ${{ github.token }}
-          path: candidate
+          path: fresh
+      - run: node scripts/inspect-icepi-power-endpoints.mjs
       - name: Install KiCad 9 and fetch the source board and project
         run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
@@ -38,31 +33,3 @@ jobs:
         with:
           name: native-ddr-audit
           path: native
-  solver-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 70
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 9c857a6aaa086c82f1610a4d9d33dfd0b91f38ea
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-      - run: bun install --frozen-lockfile
-      - name: Check the repository formatter on the changed modules
-        run: |
-          bunx biome format --write lib/routed-bus-lengths/routed-bus-copper.ts lib/routed-bus-lengths/routed-bus-length-solver.ts lib/routed-bus-lengths/fit-nominal-carrier.ts lib/routed-bus-lengths/reroute-blocking-carriers.ts lib/routed-bus-lengths/replan-carrier-group.ts lib/routed-bus-lengths/replan-unmatched-carriers.ts
-          git diff --check
-          node --input-type=module <<'JS'
-          import { execFileSync } from "node:child_process"
-          import { readFileSync } from "node:fs"
-          const files = execFileSync("git", ["diff","--name-only"], {encoding:"utf8"}).trim()
-          for (const path of files.split("\n").filter(Boolean)) {
-            console.log("FORMATTED_SOURCE", JSON.stringify({ path, content: readFileSync(path).toString("base64") }))
-          }
-          JS
-      - run: bun run typecheck
-      - run: bun test
-        if: success() || failure()

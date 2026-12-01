@@ -25,13 +25,12 @@ pcb_path.write_text(bare_board)
 board = pcb.LoadBoard(str(pcb_path))
 center = board.GetBoardEdgesBoundingBox().Centre()
 layers = {"top": pcb.F_Cu, "inner1": pcb.In1_Cu, "inner2": pcb.In2_Cu, "bottom": pcb.B_Cu}
-circuit = read_gzip("captured/circuit.json.gz")
+circuit = read_gzip("fresh/circuit.json.gz")
 layout = read_gzip("circuits/icepi-sbc.json.gz")
 selectors = {net["selectorName"]: net["name"] for net in layout["nets"]}
 net_names = {n["source_net_id"]: selectors[n["name"]] for n in circuit if n["type"] == "source_net"}
-problem = read_gzip("captured/length-matcher-input.json.gz")[0]
-srj = problem["input"]
-traces = read_gzip("candidate/matched-traces.json.gz")
+srj = read_gzip("fresh/phase-1-input.json.gz")
+traces = read_gzip("fresh/phase-1-output.json.gz")["traces"]
 def position(p):
     return pcb.VECTOR2I(center.x + round(p["x"] * 1e6), center.y - round(p["y"] * 1e6))
 
@@ -83,13 +82,59 @@ for bus in srj["buses"]:
         endpoints = connections[name]["pointsToConnect"]
         assert len(endpoints) == 2, (net_names[name], endpoints)
         ports[name] = {"from": endpoints[0], "to": endpoints[1]}
+from collections import defaultdict
+import heapq
+import math
+def inspect_shortcuts(name, native, endpoints):
+    graph = net_graph(board, native)
+    start, end = endpoints
+    best, previous = {start: 0}, {}
+    queue = [(0, start)]
+    while queue:
+        length, point = heapq.heappop(queue)
+        if point == end: break
+        if length != best[point]: continue
+        for nxt, span in graph[point].items():
+            if length + span < best.get(nxt, math.inf):
+                best[nxt] = length + span
+                previous[nxt] = point
+                heapq.heappush(queue, (length + span, nxt))
+    line = []
+    point = end
+    while point != start:
+        line.append((previous[point], point))
+        point = previous[point]
+    wires = []
+    vias = []
+    for trace in traces:
+        if trace["connection_name"] != name: continue
+        for p in trace["route"]:
+            if p["route_type"] == "via":
+                pos = position(p)
+                vias.append((pos.x,pos.y))
+        for a,b in zip(trace["route"],trace["route"][1:]):
+            p0,p1=position(a),position(b)
+            if p0 != p1: wires.append(((p0.x,p0.y),(p1.x,p1.y),layers[a.get("layer",a.get("to_layer"))]))
+    def on_segment(p,a,b):
+        dx,dy=b[0]-a[0],b[1]-a[1]
+        if not dx and not dy: return False
+        t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy)
+        return -1e-5 <= t <= 1.00001 and math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy) < 11
+    shortcuts=[]
+    pads = [(p.GetPosition().x,p.GetPosition().y) for fp in board.GetFootprints() for p in fp.Pads() if p.GetNetname()==native]
+    for a,b in line:
+        if a[2]!=b[2] or any(l==a[2] and on_segment(a,p,q) and on_segment(b,p,q) for p,q,l in wires): continue
+        nearest = lambda centers: min((math.dist(p,c) for p in (a[:2],b[:2]) for c in centers),default=1e9)/1e6
+        shortcuts.append({"physicalChordMm":round(math.dist(a[:2],b[:2])/1e6,5), "layer":board.GetLayerName(a[2]),"viaDistanceMm":round(nearest(vias),5),"padDistanceMm":round(nearest(pads),5)})
+    return {"physicalLengthMm":best.get(end),"wireLengthAllBranchesMm":sum(math.dist(a,b)/1e6 for a,b,l in wires),"shortcuts":shortcuts}
 measured = {}
+details = {}
 open_nets = []
 for name, path in ports.items():
     native = net_names[name]
     pads = [pad for fp in board.GetFootprints() for pad in fp.Pads() if pad.GetNetname() == native]
     assert len(pads) >= 2
-    connected_ids = {pad.m_Uuid.AsString() for pad in connected.GetConnectedPads(pads[0])}
+    connected_ids = {pad.m_Uuid.AsString() for pad in connected.GetConnectedItems(pads[0], [pcb.PCB_PAD_T, pcb.PCB_TRACE_T, pcb.PCB_VIA_T, pcb.PCB_ARC_T, pcb.PCB_ZONE_T]) if pad.Type() == pcb.PCB_PAD_T}
     connected_ids.add(pads[0].m_Uuid.AsString())
     if any(pad.m_Uuid.AsString() not in connected_ids for pad in pads):
         open_nets.append(native)
@@ -101,6 +146,7 @@ for name, path in ports.items():
         assert abs(true.x-target.x) <= 2 and abs(true.y-target.y) <= 2, (native, true, target)
         endpoints.append((true.x, true.y, layers[end["layer"]]))
     measured[name] = distance(net_graph(board, native), *endpoints)
+    details[native] = inspect_shortcuts(name,native,endpoints)
 reports = []
 for b in srj["buses"]:
     members = [measured[n] for n in b["connectionNames"]]
@@ -118,5 +164,8 @@ violations = drc.get("violations", [])
 summary = {"originalTracksReadAsRoutingInput":0, "footprints":len(list(board.GetFootprints())), "generatedVias":len(via_sites), "connectedDdr":len(ports)-len(open_nets), "checkedDdr":len(ports), "openDdr":open_nets, "passingBuses":sum(r["passed"] for r in reports), "busCount":len(reports), "violationCounts":dict(Counter(v["type"] for v in violations)), "examples":[[v["type"],v.get("description"),v.get("items")] for v in violations[:10]], "timing":reports, "lengths":{net_names[n]:mm for n,mm in measured.items()}}
 (work/"verification.json").write_text(json.dumps(summary, indent=2))
 print("NATIVE_DDR_AUDIT",json.dumps({k:v for k,v in summary.items() if k not in ["lengths","timing"]}),flush=True)
+(work/"physical-shortcuts.json").write_text(json.dumps(details,indent=2))
+for n,d in details.items():
+    if d["shortcuts"]: print("PHYSICAL_SHORTCUT",n,json.dumps(d),flush=True)
 print("NATIVE_FAILED_BUSES",json.dumps([r for r in reports if not r["passed"]]),flush=True)
 assert len(ports)==50 and len(reports)==18
