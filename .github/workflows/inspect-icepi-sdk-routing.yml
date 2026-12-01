@@ -1,4 +1,4 @@
-name: Capture cold DDR completion and compare the two planner inputs
+name: Inspect repeated boundary ports in the first blocked ordinary route
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,72 +6,49 @@ permissions:
   contents: read
   actions: read
 jobs:
-  route:
+  processor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
     strategy:
       fail-fast: false
       matrix:
-        order: [controller-supply, ddr-supply]
+        mode: [observed, simple-runs]
     env:
-      ICEPI_PHASE_ORDER: ${{ matrix.order }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
         with:
+          repository: tscircuit/tscircuit-autorouter
+          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
+        with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: latest-tested-router
-          run-id: 46638957988
+          name: fresh-interface-groups
+          run-id: 46622052070
           github-token: ${{ github.token }}
-          path: packages
+          path: fresh
       - uses: actions/download-artifact@v4
         with:
-          name: core-plane-fanout
-          run-id: 46610129023
+          name: automatic-interface-split-short-first
+          run-id: 46635838323
           github-token: ${{ github.token }}
-          path: core-package
-      - name: Install the SDK with the integration build
+          path: checkpoint
+      - working-directory: autorouter
         run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - uses: actions/download-artifact@v4
-        with:
-          name: fresh-full-board
-          run-id: 46605127554
-          github-token: ${{ github.token }}
-          path: original
-      - name: Render through the DDR handoff
-        shell: bash
-        run: |
-          bun scripts/inspect-icepi-sdk-routing.tsx &
-          router_process=$!
-          trap 'kill "$router_process" 2>/dev/null || true' EXIT
-          for tick in $(seq 1 155); do
-            if test -e routing-results/ddr-complete.json; then break; fi
-            if ! kill -0 "$router_process" 2>/dev/null; then break; fi
-            sleep 10
-          done
-          python scripts/compare-fresh-ddr-inputs.py
-          test -s routing-results/ddr-complete.json
+          bun install --frozen-lockfile
+          git apply ../scripts/icepi-preload-via.patch
+          cp ../scripts/continue-physical-preloads.ts scripts/
+          python3 ../scripts/keep-saved-copper-identity.py
+          python ../scripts/inspect-revisited-ports.py
+          timeout 100m bun scripts/continue-physical-preloads.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fresh-ddr-checkpoint-${{ matrix.order }}
-          path: routing-results
+          name: repeated-port-${{ matrix.mode }}
+          path: calculated
+          if-no-files-found: ignore
