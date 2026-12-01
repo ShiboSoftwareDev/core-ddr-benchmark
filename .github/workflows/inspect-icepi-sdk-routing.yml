@@ -1,4 +1,4 @@
-name: Compare compact physical fanout repros and render the exact before and after snapshots
+name: Route global DDR channels from automatically selected timing-feasible package escapes
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -10,9 +10,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sites: [before, after]
+        agreement: [length, layer]
     env:
-      MODE: ${{ matrix.sites }}
+      AGREEMENT: ${{ matrix.agreement }}
       ORDER: failed-first
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -27,16 +27,52 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
+      - uses: actions/download-artifact@v4
+        with:
+          name: joint-fanout-board-memory-and-storage
+          run-id: 46630150958
+          github-token: ${{ github.token }}
+          path: fresh
       - working-directory: fanout
         run: bun install --frozen-lockfile
-      - if: matrix.sites == 'after'
-        working-directory: fanout
+      - run: bun scripts/assess-paired-fanout-lengths.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: length-aware-ddr-input-${{ matrix.agreement }}
+          path: calculated
+          if-no-files-found: ignore
+  interconnect:
+    needs: fanout
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        agreement: [length, layer]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
+      - uses: actions/download-artifact@v4
+        with:
+          name: length-aware-ddr-input-${{ matrix.agreement }}
+          path: paired
+      - working-directory: autorouter
         run: |
-          cp ../scripts/select-cached-bus-escapes.ts lib/
-          python3 ../scripts/try-previous-bus-escapes.py
-      - working-directory: fanout
-        run: |
-          cp ../scripts/small-icepi-field.ts tests/fixtures/
-          cp ../scripts/ablate-compact-fanout.ts scripts/
-          cp ../scripts/compact-fanout-case.json tests/fixtures/
-          bun scripts/ablate-compact-fanout.ts
+          bun install --frozen-lockfile
+          cp ../scripts/route-selected-ddr-exits.ts scripts/
+          bun scripts/route-selected-ddr-exits.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: routed-joint-channel-${{ matrix.agreement }}
+          path: routed
+          if-no-files-found: ignore
