@@ -1,4 +1,4 @@
-name: Identify which BGA supply and DDR terminals need joint access on actual filled copper
+name: Reduce the preloaded-via failure to its original nearby physical copper
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,75 +6,41 @@ permissions:
   contents: read
   actions: read
 jobs:
-  islands:
-    runs-on: ubuntu-latest
-    timeout-minutes: 16
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/checks
-          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
-          path: checks
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: fresh-full-board
-          run-id: 46606102674
-          github-token: ${{ github.token }}
-          path: fresh
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - run: |
-          mkdir -p checks/scripts
-          cp scripts/measure-icepi-pour-islands.ts checks/scripts/
-      - working-directory: checks
-        run: |
-          bun install --frozen-lockfile
-          bun scripts/measure-icepi-pour-islands.ts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: actual-pour-connectivity
-          path: prepared
-  measure:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+  repair:
     strategy:
       fail-fast: false
       matrix:
-        copper: [bank, all]
-    env:
-      ESCAPES: ${{ matrix.copper }}
+        input: [original, joined]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 23efe688dcfe107e503b961fa13cd66f63c8f03e
-          path: bus-solver
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: icepi-integrated-stack
-          run-id: 46598711589
+          name: strict-ddr-via-boundary
+          run-id: 46615250283
           github-token: ${{ github.token }}
-          path: captured
-      - uses: actions/download-artifact@v4
-        with:
-          name: bus-repair-single-group-repair
-          run-id: 46610389398
-          github-token: ${{ github.token }}
-          path: ddr
-      - uses: actions/download-artifact@v4
-        with:
-          name: fresh-full-board-plane-first
-          run-id: 46610129023
-          github-token: ${{ github.token }}
-          path: fanouts
+          path: joint
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
-      - working-directory: bus-solver
+      - run: cp scripts/reduce-icepi-saved-via.ts autorouter/scripts/
+      - working-directory: autorouter
         run: bun install --frozen-lockfile
-      - run: bun scripts/locate-icepi-power-conflicts.ts
+      - if: matrix.input == 'joined'
+        working-directory: autorouter
+        run: git apply ../scripts/icepi-preload-via.patch
+      - working-directory: autorouter
+        run: bun scripts/replay-icepi-joint-repair.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reduced-saved-via-${{ matrix.input }}
+          path: results/
+          if-no-files-found: ignore
