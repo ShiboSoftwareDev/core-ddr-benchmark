@@ -7,6 +7,8 @@ p.write_text(s.replace(before,'''  const stackup = board && db.pcb_stackup.getWh
   const copperLayerDepthsMm: Record<string, number> = {}
   let materialThickness = 0
   for (const layer of stackup?.layers ?? []) {
+    if (layer.layer_type === "soldermask") continue
+    if (layer.thickness === undefined) break
     if (layer.layer_type === "copper")
       copperLayerDepthsMm[layer.layer] = materialThickness + layer.thickness / 2
     materialThickness += layer.thickness
@@ -14,7 +16,7 @@ p.write_text(s.replace(before,'''  const stackup = board && db.pcb_stackup.getWh
 
   return {
     simpleRouteJson: {
-      ...(Object.keys(copperLayerDepthsMm).length ? { copperLayerDepthsMm } : {}),
+      ...(Object.keys(copperLayerDepthsMm).length === board?.num_layers ? { copperLayerDepthsMm } : {}),
       bounds,'''))
 p=Path("core/lib/utils/autorouting/SimpleRouteJson.ts")
 s=p.read_text()
