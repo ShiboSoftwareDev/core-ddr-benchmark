@@ -1,0 +1,498 @@
+{
+  "build": "existing iCE/Pi fix packages",
+  "input": "fanout-input.json.gz",
+  "component": "U3",
+  "bestEscapes": 194,
+  "requests": 273,
+  "layerAssignmentsTried": 256,
+  "byTermination": {
+    "signal": {
+      "requested": 107,
+      "routed": 60
+    },
+    "inner1": {
+      "requested": 127,
+      "routed": 127
+    },
+    "inner3": {
+      "requested": 39,
+      "routed": 7
+    }
+  },
+  "unescaped": [
+    {
+      "fpgaBall": "C15",
+      "net": "ECP5_VREF",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "H15",
+      "net": "ECP5_VREF",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "B4",
+      "net": "ECP5_VREF",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "P7",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "D8",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "D9",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "P9",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "D10",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "D11",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "P11",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "J14",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "J15",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "M15",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "J4",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "M4",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "J5",
+      "net": "P1.1V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "G14",
+      "net": "P1.35V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "H14",
+      "net": "P1.35V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "M14",
+      "net": "P1.35V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "N14",
+      "net": "P1.35V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "K15",
+      "net": "P1.35V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "K16",
+      "net": "P1.35V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "D17",
+      "net": "P1.35V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "K17",
+      "net": "P1.35V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "B18",
+      "net": "P1.35V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "G5",
+      "net": "P1.35V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "H5",
+      "net": "P1.35V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "C6",
+      "net": "P1.35V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "E13",
+      "net": "P2.5V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "P13",
+      "net": "P2.5V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "E6",
+      "net": "P2.5V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "N6",
+      "net": "P2.5V",
+      "target": "inner3",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "K18",
+      "net": "RAM_CK-",
+      "target": "signal",
+      "group": "ddr_remaining"
+    },
+    {
+      "fpgaBall": "B2",
+      "net": "RAM_A7",
+      "target": "signal",
+      "group": "ddr_remaining"
+    },
+    {
+      "fpgaBall": "F16",
+      "net": "RAM_D9",
+      "target": "signal",
+      "group": "byte1"
+    },
+    {
+      "fpgaBall": "A15",
+      "net": "RAM_D4",
+      "target": "signal",
+      "group": "byte0"
+    },
+    {
+      "fpgaBall": "D6",
+      "net": "RAM_BA0",
+      "target": "signal",
+      "group": "ddr_remaining"
+    },
+    {
+      "fpgaBall": "H16",
+      "net": "RAM_D14",
+      "target": "signal",
+      "group": "byte1"
+    },
+    {
+      "fpgaBall": "C18",
+      "net": "RAM_D13",
+      "target": "signal",
+      "group": "byte1"
+    },
+    {
+      "fpgaBall": "B17",
+      "net": "RAM_D2",
+      "target": "signal",
+      "group": "byte0"
+    },
+    {
+      "fpgaBall": "A13",
+      "net": "RAM_D7",
+      "target": "signal",
+      "group": "byte0"
+    },
+    {
+      "fpgaBall": "F18",
+      "net": "RAM_D15",
+      "target": "signal",
+      "group": "byte1"
+    },
+    {
+      "fpgaBall": "C16",
+      "net": "RAM_D3",
+      "target": "signal",
+      "group": "byte0"
+    },
+    {
+      "fpgaBall": "B7",
+      "net": "RAM_BA1",
+      "target": "signal",
+      "group": "ddr_remaining"
+    },
+    {
+      "fpgaBall": "A3",
+      "net": "RAM_A3",
+      "target": "signal",
+      "group": "ddr_remaining"
+    },
+    {
+      "fpgaBall": "G15",
+      "net": "RAM_D10",
+      "target": "signal",
+      "group": "byte1"
+    },
+    {
+      "fpgaBall": "D15",
+      "net": "RAM_D1",
+      "target": "signal",
+      "group": "byte0"
+    },
+    {
+      "fpgaBall": "G18",
+      "net": "RAM_LDQS+",
+      "target": "signal",
+      "group": "ddr_remaining"
+    },
+    {
+      "fpgaBall": "B10",
+      "net": "IO_5",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "C2",
+      "net": "RAM_A11",
+      "target": "signal",
+      "group": "ddr_remaining"
+    },
+    {
+      "fpgaBall": "F17",
+      "net": "RAM_D8",
+      "target": "signal",
+      "group": "byte1"
+    },
+    {
+      "fpgaBall": "A17",
+      "net": "RAM_D6",
+      "target": "signal",
+      "group": "byte0"
+    },
+    {
+      "fpgaBall": "A2",
+      "net": "RAM_A14",
+      "target": "signal",
+      "group": "ddr_remaining"
+    },
+    {
+      "fpgaBall": "D3",
+      "net": "RAM_A2",
+      "target": "signal",
+      "group": "ddr_remaining"
+    },
+    {
+      "fpgaBall": "J16",
+      "net": "RAM_D12",
+      "target": "signal",
+      "group": "byte1"
+    },
+    {
+      "fpgaBall": "F15",
+      "net": "RAM_D11",
+      "target": "signal",
+      "group": "byte1"
+    },
+    {
+      "fpgaBall": "C17",
+      "net": "RAM_D0",
+      "target": "signal",
+      "group": "byte0"
+    },
+    {
+      "fpgaBall": "B13",
+      "net": "RAM_D5",
+      "target": "signal",
+      "group": "byte0"
+    },
+    {
+      "fpgaBall": "U13",
+      "net": "JTAG_TCK",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "N4",
+      "net": "IO_A2",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "J1",
+      "net": "SD0_DAT0",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "L3",
+      "net": "SD0_DAT2",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "T13",
+      "net": "JTAG_TDI",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "L4",
+      "net": "IO_A0",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "K2",
+      "net": "SD0_CMD",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "G4",
+      "net": "IO_A4",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "M3",
+      "net": "LED_G",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "K4",
+      "net": "LED_R",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "N3",
+      "net": "IO_A1",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "H2",
+      "net": "IO_12",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "F1",
+      "net": "ADC_CTRL1",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "J2",
+      "net": "IO_13",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "M2",
+      "net": "USB_D-",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "U16",
+      "net": "SPI_CONFIG_SCK",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "M18",
+      "net": "IO_1",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "F4",
+      "net": "ADC_MUX0",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "U18",
+      "net": "SPI_CONFIG_MOSI",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "N17",
+      "net": "IO_0",
+      "target": "signal",
+      "group": "board"
+    },
+    {
+      "fpgaBall": "T15",
+      "net": "FPGA_RESET",
+      "target": "signal",
+      "group": "board"
+    }
+  ]
+}
