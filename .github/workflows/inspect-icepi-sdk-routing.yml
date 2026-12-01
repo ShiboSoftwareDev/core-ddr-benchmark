@@ -1,4 +1,4 @@
-name: Localize remaining processor failures under full-board routing pressure
+name: Identify which native solver consumes the memory-supply-first run
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,42 +6,40 @@ permissions:
   contents: read
   actions: read
 jobs:
-  processor:
-    runs-on: ubuntu-latest
-    timeout-minutes: 115
+  supplies:
     strategy:
       fail-fast: false
       matrix:
-        mode: [dense-first, short-first]
+        order: [controller-supply, ddr-supply]
     env:
-      MODE: ${{ matrix.mode }}
+      ICEPI_PHASE_ORDER: ${{ matrix.order }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/checkout@v4
         with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
-          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
+        with:
+          bun-version: 1.4.2
       - uses: actions/download-artifact@v4
         with:
-          name: fresh-interface-groups
+          name: latest-tested-router
+          run-id: 46616321426
+          github-token: ${{ github.token }}
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-dedicated-${{ matrix.order }}
           run-id: 46622052070
           github-token: ${{ github.token }}
           path: fresh
-      - working-directory: autorouter
+      - name: Load the same native Pipeline9 build
         run: |
-          bun install --frozen-lockfile
-          git apply ../scripts/icepi-preload-via.patch
-          cp ../scripts/route-icepi-interface-groups.ts scripts/
-          python3 ../scripts/keep-saved-copper-identity.py
-          timeout 100m bun scripts/route-icepi-interface-groups.ts
+          npm install --no-audit --no-fund --no-save ./packages/tscircuit-capacity-autorouter-*.tgz
+      - run: timeout --kill-after=10s 22m bun scripts/capture-memory-supply-matcher.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: automatic-interface-split-${{ matrix.mode }}
-          path: calculated
-          if-no-files-found: ignore
+          name: native-matcher-${{ matrix.order }}
+          path: capture
