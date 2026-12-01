@@ -1,0 +1,303 @@
+{
+  "components": 163,
+  "pads": 893,
+  "nets": 170,
+  "routableNets": 152,
+  "connectedNets": 102,
+  "pcbTraces": 151,
+  "vias": 194,
+  "geometryErrors": [],
+  "membershipErrors": [],
+  "findings": {
+    "routing": 1,
+    "overlap": 0,
+    "padTrace": 2,
+    "viaTrace": 0,
+    "viaPad": 0,
+    "viaSpacing": 0,
+    "contiguous": 0,
+    "viaInPad": 0,
+    "holeTrace": 0
+  },
+  "missingCopper": [
+    {
+      "name": "GND",
+      "members": 254
+    },
+    {
+      "name": "FPGA_RESET",
+      "members": 4
+    },
+    {
+      "name": "REF_CLK",
+      "members": 2
+    },
+    {
+      "name": "P1.1V",
+      "members": 30
+    },
+    {
+      "name": "P3.3V",
+      "members": 37
+    },
+    {
+      "name": "ECP5_VREF",
+      "members": 15
+    },
+    {
+      "name": "P2.5V",
+      "members": 12
+    },
+    {
+      "name": "IO_SCL",
+      "members": 2
+    },
+    {
+      "name": "IO_SDA",
+      "members": 2
+    },
+    {
+      "name": "IO_5",
+      "members": 2
+    },
+    {
+      "name": "IO_6",
+      "members": 2
+    },
+    {
+      "name": "IO_9",
+      "members": 2
+    },
+    {
+      "name": "IO_12",
+      "members": 2
+    },
+    {
+      "name": "IO_11",
+      "members": 2
+    },
+    {
+      "name": "IO_10",
+      "members": 2
+    },
+    {
+      "name": "IO_13",
+      "members": 2
+    },
+    {
+      "name": "IO_1",
+      "members": 2
+    },
+    {
+      "name": "IO_0",
+      "members": 2
+    },
+    {
+      "name": "IO_MISO",
+      "members": 2
+    },
+    {
+      "name": "IO_MOSI",
+      "members": 2
+    },
+    {
+      "name": "IO_SCK",
+      "members": 2
+    },
+    {
+      "name": "PUSB_VBUS",
+      "members": 7
+    },
+    {
+      "name": "USB_PULLUP",
+      "members": 2
+    },
+    {
+      "name": "LED_B",
+      "members": 2
+    },
+    {
+      "name": "LED_G",
+      "members": 2
+    },
+    {
+      "name": "LED_R",
+      "members": 2
+    },
+    {
+      "name": "VBATT",
+      "members": 6
+    },
+    {
+      "name": "EXT_PLL+",
+      "members": 2
+    },
+    {
+      "name": "EXT_PLL-",
+      "members": 2
+    },
+    {
+      "name": "USB_D-",
+      "members": 2
+    },
+    {
+      "name": "USB_D+",
+      "members": 3
+    },
+    {
+      "name": "P1.35V",
+      "members": 27
+    },
+    {
+      "name": "USER_BUTTON",
+      "members": 4
+    },
+    {
+      "name": "ADC_CTRL0",
+      "members": 2
+    },
+    {
+      "name": "ADC_SENSE_LO",
+      "members": 3
+    },
+    {
+      "name": "ADC_SENSE_HI",
+      "members": 3
+    },
+    {
+      "name": "ADC_CTRL1",
+      "members": 2
+    },
+    {
+      "name": "ADC_MUX2",
+      "members": 2
+    },
+    {
+      "name": "ADC_MUX3",
+      "members": 2
+    },
+    {
+      "name": "ADC_MUX1",
+      "members": 2
+    },
+    {
+      "name": "ADC_MUX0",
+      "members": 2
+    },
+    {
+      "name": "IO_A5",
+      "members": 2
+    },
+    {
+      "name": "IO_A2",
+      "members": 2
+    },
+    {
+      "name": "IO_A1",
+      "members": 2
+    },
+    {
+      "name": "IO_A0",
+      "members": 2
+    },
+    {
+      "name": "IO_A3",
+      "members": 2
+    },
+    {
+      "name": "IO_A4",
+      "members": 2
+    },
+    {
+      "name": "/DRAM/RAM_VDD",
+      "members": 16
+    },
+    {
+      "name": "/DRAM/RAM_VDDQ",
+      "members": 16
+    },
+    {
+      "name": "/DRAM/RAM_ZQ",
+      "members": 2
+    }
+  ],
+  "boardFixture": "1c0d1027f7619fab330de6bf7e374d97b92f6738",
+  "packages": "tscircuit 0.0.3306 with the existing iCE/Pi candidate dependencies and tscircuit/tscircuit-autorouter#4225",
+  "initialCopper": {
+    "traces": 0,
+    "vias": 0,
+    "preloaded": 0
+  },
+  "routingPhases": [
+    {
+      "name": "byte0",
+      "solver": "bus_lanes",
+      "connections": 8,
+      "obstacles": 1050,
+      "preloaded": 0,
+      "outputTraces": 8
+    },
+    {
+      "name": "byte1",
+      "solver": "bus_lanes",
+      "connections": 8,
+      "obstacles": 1050,
+      "preloaded": 8,
+      "outputTraces": 16
+    },
+    {
+      "name": "remaining",
+      "solver": "tscircuit",
+      "connections": 34,
+      "obstacles": 1050,
+      "preloaded": 16,
+      "outputTraces": 52
+    },
+    {
+      "name": "peripherals",
+      "solver": "tscircuit",
+      "connections": 35,
+      "obstacles": 1050,
+      "preloaded": 52,
+      "outputTraces": 126
+    },
+    {
+      "name": "configuration_flash",
+      "solver": "tscircuit",
+      "connections": 6,
+      "obstacles": 1050,
+      "preloaded": 126,
+      "outputTraces": 134
+    },
+    {
+      "name": "micro_sd",
+      "solver": "tscircuit",
+      "connections": 7,
+      "obstacles": 1050,
+      "preloaded": 134,
+      "outputTraces": 146
+    },
+    {
+      "name": "debug",
+      "solver": "tscircuit",
+      "connections": 4,
+      "obstacles": 1050,
+      "preloaded": 146,
+      "outputTraces": 151
+    },
+    {
+      "name": "analog",
+      "solver": "tscircuit",
+      "connections": 14,
+      "obstacles": 1050,
+      "preloaded": 151
+    }
+  ],
+  "failedNet": "ADC_SENSE_LO",
+  "timing": {
+    "met": 0,
+    "exceeded": 10,
+    "incomplete": 0
+  },
+  "throughPadVerification": "Two header connections use the plated barrel at J2. On both nets the layer change falls 0.719 mm from the center, inside the 0.5\u20131.0 mm annular copper on both route layers. The centerline checker counts 100 complete nets before including these two plated paths."
+}
