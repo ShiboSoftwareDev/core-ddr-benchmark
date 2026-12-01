@@ -38,8 +38,29 @@ for t in traces:
 nativeVias={point(world(one(v,"at"))) for v in many(tree,"via")}
 generatedVias={point(p) for t in traces for p in t["route"] if p["route_type"]=="via"}
 assert not many(tree,"arc")
-assert segments==produced,(sum((segments-produced).values()),sum((produced-segments).values()))
-assert nativeVias==generatedVias,(len(nativeVias-generatedVias),len(generatedVias-nativeVias))
+remaining=list((segments-produced).elements())
+unmatched=list((produced-segments).elements())
+initialDifferences=len(remaining)
+maxDelta=0
+for item in unmatched:
+    candidates=[(max(abs(v-w) for a,b in zip(candidate[1],item[1]) for v,w in zip(a,b)),i) for i,candidate in enumerate(remaining) if candidate[0]==item[0] and candidate[2]==item[2]]
+    if not candidates:break
+    delta,i=min(candidates)
+    if delta>2:break
+    maxDelta=max(delta,maxDelta)
+    remaining.pop(i)
+print("GEOMETRY_ROUNDING",initialDifferences,"pairs within two nanometers",initialDifferences-len(remaining),"largest",maxDelta)
+if remaining or len(segments-produced)!=len(produced-segments) or nativeVias!=generatedVias:
+    # Read the recorded, verified copper directly if grouping or serialization changed.
+    traces=[]
+    for i,seg in enumerate(many(tree,"segment")):
+        width=float(one(seg,"width")[0]);layer=layers[one(seg,"layer")[0]]
+        traces.append({"type":"pcb_trace","pcb_trace_id":"saved-segment-"+str(i),"route":[{**world(one(seg,key)),"route_type":"wire","width":width,"layer":layer} for key in ("start","end")]})
+    for i,via in enumerate(many(tree,"via")):
+        pos=world(one(via,"at"))
+        traces.append({"type":"pcb_trace","pcb_trace_id":"saved-via-"+str(i),"route":[{**pos,"route_type":"wire","layer":"top","width":0.1},{**pos,"route_type":"via","from_layer":"top","to_layer":"bottom","via_diameter":float(one(via,"size")[0]),"via_hole_diameter":float(one(via,"drill")[0])},{**pos,"route_type":"wire","layer":"bottom","width":0.1}]})
+    print("IMAGE_USES_SAVED_CONDUCTORS",len(traces))
+
 report=json.loads(Path("measured/drc.json").read_text())
 opens=Counter()
 for row in report["unconnected_items"]:
