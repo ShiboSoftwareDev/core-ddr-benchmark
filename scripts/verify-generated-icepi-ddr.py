@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import pcbnew as pcb
 from source_skew import net_graph, distance
@@ -15,10 +16,13 @@ work = Path("native")
 pcb_path = work / "cm0.kicad_pcb"
 assert hashlib.sha256(pcb_path.read_bytes()).hexdigest() == "430a3b232c9b6e8219fbd726fc47128079de88286b93ab543ed676d9634188c1"
 assert hashlib.sha256((work / "cm0.kicad_pro").read_bytes()).hexdigest() == "9e60a9fbd0f16d2d2ee73039ab8ebc801579cd1280c9705d12305779e76606ad"
+source_board = pcb.LoadBoard(str(pcb_path))
+original_track_count = len(list(source_board.GetTracks()))
+track_record = re.compile(r"^\t\((?:segment|arc|via)\b.*?^\t\)\s*(?=\n)", re.MULTILINE | re.DOTALL)
+bare_board, removed = track_record.subn("", pcb_path.read_text())
+assert removed == original_track_count and removed > 0, (removed, original_track_count)
+pcb_path.write_text(bare_board)
 board = pcb.LoadBoard(str(pcb_path))
-for item in list(board.GetTracks()):
-    board.Remove(item)
-assert not list(board.GetTracks())
 center = board.GetBoardEdgesBoundingBox().Centre()
 layers = {"top": pcb.F_Cu, "inner1": pcb.In1_Cu, "inner2": pcb.In2_Cu, "bottom": pcb.B_Cu}
 circuit = read_gzip("captured/circuit.json.gz")
