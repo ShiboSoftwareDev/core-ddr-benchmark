@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sample: [hdmi, wireless, remaining]
+        sample: [hdmi, wireless, remaining, storage]
         order: [repair, hardest-first]
     env:
       SAMPLE: ${{ matrix.sample }}
@@ -30,8 +30,8 @@ jobs:
         with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ matrix.sample == 'remaining' && 'fresh-interface-groups' || matrix.sample == 'hdmi' && 'native-io-with-controller-and-ddr-processor-first' || 'native-io-with-controller-and-ddr-peripherals-first' }}
-          run-id: ${{ matrix.sample == 'remaining' && 46622052070 || 46643141978 }}
+          name: ${{ matrix.sample == 'storage' && 'cold-whole-board-memory-and-io-cpu-supply' || matrix.sample == 'remaining' && 'fresh-interface-groups' || matrix.sample == 'hdmi' && 'native-io-with-controller-and-ddr-processor-first' || 'native-io-with-controller-and-ddr-peripherals-first' }}
+          run-id: ${{ matrix.sample == 'storage' && 46646497447 || matrix.sample == 'remaining' && 46622052070 || 46643141978 }}
           github-token: ${{ github.token }}
           path: fresh
       - uses: actions/download-artifact@v4
@@ -48,6 +48,7 @@ jobs:
           github-token: ${{ github.token }}
           path: packages
       - uses: actions/download-artifact@v4
+        if: matrix.sample != 'storage'
         with:
           name: ordinary-real-pads-${{ matrix.sample }}
           run-id: 46647956859
@@ -62,3 +63,33 @@ jobs:
         with:
           name: ordinary-astar-${{ matrix.sample }}-${{ matrix.order }}
           path: calculated
+
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with:
+          name: cold-whole-board-memory-and-io-cpu-supply
+          run-id: 46646497447
+          github-token: ${{ github.token }}
+          path: fresh
+      - name: Use the finished native phase outputs
+        run: python scripts/prepare-cold-kicad-audit.py
+      - name: Install KiCad 9 and fetch the source board and project
+        run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get install --no-install-recommends -y kicad
+          kicad-cli version
+          mkdir -p native
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+      - run: /usr/bin/python3 scripts/verify-generated-icepi-ddr.py
+      - run: /usr/bin/python3 scripts/compare-icepi-native-lengths.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cold-69-plane-drops-and-all-timed-ddr-check
+          path: native

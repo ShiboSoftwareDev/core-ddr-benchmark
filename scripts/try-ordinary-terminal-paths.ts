@@ -28,13 +28,14 @@ const netNames=new Set(srj.connections.map(c=>c.name)),all=[...initial],errors=[
 console.log("NATIVE_PAD_PAIRS",srj.connections.length,pairs.length,initial.length)
 mkdirSync("calculated",{recursive:true})
 
-const prior=read("direct/traces.json.gz"), missed=JSON.parse(readFileSync("direct/errors.json","utf8"))
+const withBaseline=process.env.SAMPLE!=="storage"
+const prior=withBaseline?read("direct/traces.json.gz"):[], missed=withBaseline?JSON.parse(readFileSync("direct/errors.json","utf8")):[]
 const missing=new Set(missed.map(m=>m.pair))
-if(process.env.ORDER==="repair") {
+if(process.env.ORDER==="repair" && withBaseline) {
  all.push(...prior)
  pairs=pairs.filter(c=>missing.has(c.name))
 } else {
- pairs=pairs.toSorted((a,b)=>Number(missing.has(b.name))-Number(missing.has(a.name)))
+ pairs=pairs.toSorted((a,b)=>Number(missing.has(b.name))-Number(missing.has(a.name)) || (process.env.ORDER==='hardest-first' ? Math.hypot(b.pointsToConnect[0].x-b.pointsToConnect[1].x,b.pointsToConnect[0].y-b.pointsToConnect[1].y)-Math.hypot(a.pointsToConnect[0].x-a.pointsToConnect[1].x,a.pointsToConnect[0].y-a.pointsToConnect[1].y) : 0))
 }
 const summaries=[]
 for(const pair of pairs){
@@ -78,7 +79,7 @@ for(const pair of pairs){
    const h=id=>{const q=grid.point(id),dx=Math.abs(q.x-to.x),dy=Math.abs(q.y-to.y);return Math.max(dx,dy)+(Math.SQRT2-1)*Math.min(dx,dy)}
    const costs=new Float64Array(grid.size).fill(Infinity),prev=new Int32Array(grid.size).fill(-2)
    const queue=new GridHeap(grid.size)
-   for(const [id,d] of start){costs[id]=d;prev[id]=-1;queue.push(id,d+h(id),d)}
+   for(const [id,d] of start){costs[id]=d;prev[id]=-1;queue.push(id,d,d+h(id))}
    let expanded=0,found=-1
    while(queue.length&&end.size){
     queue.pop();const id=queue.id,cost=queue.g
@@ -91,13 +92,13 @@ for(const pair of pairs){
      if(neighbour<z*grid.area||neighbour>=(z+1)*grid.area||Math.abs(k%grid.columns-x)>1||Math.abs(Math.floor(k/grid.columns)-y)>1)continue
      const next=cost+step*(dir<4?1:Math.SQRT2)
      if(grid.blocked[neighbour]||next>=costs[neighbour]-1e-9||!grid.edgeIsClear(id,dir))continue
-     costs[neighbour]=next;prev[neighbour]=id;queue.push(neighbour,next+h(neighbour),next)
+     costs[neighbour]=next;prev[neighbour]=id;queue.push(neighbour,next,next+h(neighbour))
     }
     if(grid.viaBlocked[cell])continue
     for(let other=0;other<grid.layers.length;other++){
      const neighbour=other*grid.area+cell,next=cost+grid.viaCost
      if(grid.blocked[neighbour]||next>=costs[neighbour]-1e-9)continue
-     costs[neighbour]=next;prev[neighbour]=id;queue.push(neighbour,next+h(neighbour),next)
+     costs[neighbour]=next;prev[neighbour]=id;queue.push(neighbour,next,next+h(neighbour))
     }
    }
    const a={pitch,padding,expanded,starts:start.size,ends:end.size,found:found>=0}
