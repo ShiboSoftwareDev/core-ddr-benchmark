@@ -10,6 +10,13 @@ const { parts, nets, pours, outline, rules, silkscreens } = icePiSbcLayout
 
 const packages = parts.filter(part=>/bga/i.test(part.footprint))
 const signalNets = nets.filter(n=>n.pins.length > 1 && !ddrNetNames.has(n.name) && !n.name.startsWith("+") && n.name !== "GND" && n.name !== "/H3/AGND")
+const memoryReferenceNets = signalNets.filter(net => {
+  if (process.env.EARLY_REFERENCE === "ram-zq") return /U2-ZQ/.test(net.name)
+  return /VREF|SZQ|U2-ZQ/.test(net.name)
+})
+if (!memoryReferenceNets.length) throw new Error("No RAM reference nets matched the board")
+console.log("UNROUTED_MEMORY_REFERENCES", memoryReferenceNets.map(n => [n.name, n.pins.length]))
+const earlyNets = new Set(memoryReferenceNets)
 function getInterface(n) {
   if (!n.pins.some(pin => packages.some(p => pin.startsWith("."+p.name+" ")))) return "Peripheral signals"
   if (/^\/H3\/(?:SD_|(?:~\{)?eMMC_)/.test(n.name)) return "SD and eMMC"
@@ -22,8 +29,10 @@ function getInterface(n) {
 const order=process.env.ICEPI_IO_ORDER==="bga-first"?["GPIO","SD and eMMC","Wireless","Control signals","HDMI","USB","Ethernet","Oscillators","Audio","Peripheral signals"]:process.env.ICEPI_IO_ORDER==="processor-first"
  ? ["SD and eMMC","HDMI","GPIO","Wireless","Control signals","USB","Ethernet","Oscillators","Audio","Peripheral signals"]
  : ["SD and eMMC","Peripheral signals","Oscillators","Audio","Ethernet","USB","Wireless","HDMI","GPIO","Control signals"]
-const phases=order.map(name=>({name,nets:signalNets.filter(n=>getInterface(n)===name)})).filter(p=>p.nets.length)
+const phases=order.map(name=>({name,nets:signalNets.filter(n=>!earlyNets.has(n)&&getInterface(n)===name)})).filter(p=>p.nets.length)
 const phaseByNet=new Map(phases.flatMap((p,i)=>p.nets.map(n=>[n.name,firstSignalPhaseIndex+i] as const)))
+
+for (const net of memoryReferenceNets) phaseByNet.set(net.name, 0)
 
 /** The complete four-layer CM0 PCB, placed in board-world mm, +X right, +Y up.
  * DDR routes first. Core routes the remaining nets and fills the original power planes.
@@ -54,6 +63,8 @@ export function IcePiSbc() {
       {parts.map((part) => (
         <IcePiSbcPart key={part.name} part={part} />
       ))}
+      <autoroutingphase name="Memory reference and calibration" phaseIndex={0}
+        connections={memoryReferenceNets.flatMap(net => net.pins)} autorouter="auto_local" />
       <IcePiDdrRouting source={icePiDdrSource} phaseIndex={ddrPhaseIndex} />
       <IcePiPowerFanout />
       {phases.map((p,i)=><autoroutingphase key={p.name} name={p.name}
