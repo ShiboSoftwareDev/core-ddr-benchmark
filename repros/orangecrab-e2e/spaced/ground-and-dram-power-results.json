@@ -1,0 +1,128 @@
+{
+  "core-ground-measured": {
+    "components": 163,
+    "pads": 893,
+    "nets": 170,
+    "routableNets": 152,
+    "connectedNets": 17,
+    "pcbTraces": 268,
+    "vias": 212,
+    "copperPours": 1,
+    "findings": {
+      "routing": 1,
+      "overlap": 0,
+      "padTrace": 0,
+      "viaTrace": 0,
+      "viaPad": 0,
+      "viaSpacing": 0,
+      "contiguous": 0,
+      "viaInPad": 0,
+      "holeTrace": 0
+    },
+    "geometryErrors": [],
+    "membershipErrors": [],
+    "copperAtStart": {
+      "traces": 0,
+      "vias": 0,
+      "preloaded": 0
+    },
+    "phases": [
+      {
+        "name": "ground",
+        "solver": "fanout",
+        "connections": 252,
+        "completed": true
+      },
+      {
+        "name": "byte0",
+        "solver": "bus_lanes",
+        "connections": 8,
+        "completed": true
+      },
+      {
+        "name": "byte1",
+        "solver": "bus_lanes",
+        "connections": 8,
+        "completed": true
+      },
+      {
+        "name": "remaining",
+        "solver": "tscircuit",
+        "connections": 34,
+        "completed": false
+      }
+    ],
+    "corePr": "https://github.com/tscircuit/core/pull/6018",
+    "revision": "a6843621c70575c9c59b2acf4ae8d1e820eb52c3",
+    "skew": {
+      "met": 0,
+      "exceeded": 0,
+      "incomplete": 10
+    }
+  },
+  "dram-power-board": {
+    "components": 163,
+    "pads": 893,
+    "nets": 170,
+    "routableNets": 152,
+    "connectedNets": 3,
+    "pcbTraces": 284,
+    "vias": 213,
+    "copperPours": 3,
+    "findings": {
+      "routing": 1,
+      "overlap": 0,
+      "padTrace": 0,
+      "viaTrace": 0,
+      "viaPad": 0,
+      "viaSpacing": 0,
+      "contiguous": 0,
+      "viaInPad": 0,
+      "holeTrace": 0
+    },
+    "geometryErrors": [],
+    "membershipErrors": [],
+    "copperAtStart": {
+      "traces": 0,
+      "vias": 0,
+      "preloaded": 0
+    },
+    "phases": [
+      {
+        "name": "ground",
+        "solver": "fanout",
+        "connections": 252,
+        "completed": true
+      },
+      {
+        "name": "dram_vdd",
+        "solver": "fanout",
+        "connections": 16,
+        "completed": true
+      },
+      {
+        "name": "dram_vddq",
+        "solver": "fanout",
+        "connections": 16,
+        "completed": true
+      },
+      {
+        "name": "byte0",
+        "solver": "bus_lanes",
+        "connections": 8,
+        "completed": false
+      }
+    ],
+    "tscircuit": "0.0.3306",
+    "core": "5bf5a9753d354fa18bc808d4f5178946089df4f6",
+    "fanout": "9e72740ca05a9d29cccccaa6365b88765c7495b9",
+    "autorouter": "2f14d0202ef2e3cb7791c1bf8caec68b0bc85003",
+    "connectedPowerNets": {
+      "GND": 254,
+      "/DRAM/RAM_VDD": 16,
+      "/DRAM/RAM_VDDQ": 16
+    },
+    "nativePlaneSource": "https://github.com/ShiboSoftwareDev/core-ddr-benchmark/blob/5b875b99c32fd575bb52366cae43a71eea449d6d/full-boards/orangecrab/source.json",
+    "note": "The inner3 boundaries come from the hardware zone outlines after priority and clearance clipping. Core regenerated all three pours. A subsequent DDR byte phase did not complete."
+  }
+}
