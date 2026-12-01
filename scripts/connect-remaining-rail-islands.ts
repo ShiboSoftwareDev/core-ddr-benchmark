@@ -11,10 +11,25 @@ import {signalWidth} from "../bus-solver/lib/repair-bus-dogbones"
 const read=p=>JSON.parse(gunzipSync(readFileSync(p)).toString())
 
 const srj=read("fresh/phase-5-input.json.gz"),raw=read("result/after.json.gz"),rows=read("result/remaining-rails.json.gz")
+const physicalInput=srj,physicalCircuit=read("fresh/circuit.json.gz"),physicalLayout=read("circuits/icepi-sbc.json.gz")
+const physicalGraphics=JSON.parse(readFileSync(process.cwd().endsWith("/checks")?"../fresh/physical-graphics.json":"fresh/physical-graphics.json","utf8"))
+const more=physicalGraphics.flatMap((g,i)=>g.path.slice(1).map((b,j)=>({type:"pcb_trace",pcb_trace_id:"component-graphic-"+i+"-"+j,connection_name:"@fabricated-graphic-"+i,route:[g.path[j],b].map(p=>({...p,layer:g.layer,route_type:"wire",width:g.width}))})))
+const holes=physicalCircuit.filter(e=>e.type==="pcb_hole")
+const holeRule=physicalLayout.designRules?.min_hole_clearance??physicalLayout.rules?.min_hole_clearance??0.2
+const difference=Math.max(0,holeRule-(physicalInput.minTraceToPadEdgeClearance??0))
+for(const hole of holes){
+ const width=hole.hole_diameter??hole.hole_width??hole.diameter??hole.width
+ const height=hole.hole_height??hole.height??width
+ if(!(width>0&&height>0))continue
+ physicalInput.obstacles.push({type:"hole",shape:width===height?"circle":"rect",center:{x:hole.x,y:hole.y},width:width+2*difference,height:height+2*difference,ccwRotationDegrees:hole.ccw_rotation??0,layers:["top","inner1","inner2","bottom"],connectedTo:[]})
+}
+console.log("SCENE_PHYSICAL_COPPER",JSON.stringify({graphics:physicalGraphics.length,holes:holes.length,holeRule,ruleGroups:Object.keys(physicalLayout).filter(k=>k.toLowerCase().includes("rule")),hole:holes[0]}))
+
 const map=(new Pipeline(srj)).connMap,net=id=>map.getNetConnectedToId(id)??id,alias=new Map(rows.map(r=>[net(r.conn.name),r.conn.name]))
 const stack=getCopperLayerNames(srj.layerCount)
 srj.obstacles=srj.obstacles.map(o=>({...o,connectedTo:[...new Set([...o.connectedTo,...o.connectedTo.map(id=>alias.get(net(id))??id)])]}))
 const all=raw.map(t=>({...t,connection_name:alias.get(net(t.connection_name))??t.connection_name,route:t.route.map(q=>q.route_type==="via"?{...q,layers:stack}:q)}))
+all.push(...more)
 const newRoutes=[],report=[],started=Date.now()
 const nativeDroplets=read("result/generated-processor.json.gz")
 function searchPair(pair,owner){
@@ -28,11 +43,11 @@ function searchPair(pair,owner){
  const width=signalWidth(state,connection)
  const span=Math.hypot(to.x-from.x,to.y-from.y)
  const wire=(p,layer)=>({route_type:"wire",x:p.x,y:p.y,width,layer})
- const seed={type:"pcb_trace",pcb_trace_id:"astar-"+pair.name,connection_name:owner,route:terminals.map(p=>wire(p,p.layer))}
+ const seed={type:"pcb_trace",pcb_trace_id:"astar-"+pair.name,connection_name:owner,route:terminals.map(p=>wire(p,terminals[0].layer))}
  const window={connection,trace:seed,from:terminals[0],to:terminals[1],initialMm:span,targetMm:span,minMm:0,maxMm:Infinity,allowedLayers:srj.allowedLayers??stack}
  const attempts=[]
  let chosen
- if(!copper.hasConflict(seed,all)&&copper.clearsBoard(seed)&&from.layer===to.layer&&from.layer) return seed
+ if(common&&!copper.hasConflict(seed,all)&&copper.clearsBoard(seed)) return seed
  for(const [padding,pitch] of [[3,1],[6,0.65],[12,0.85]]){
    const step=copper.pitch(pitch)
    const grid=new LengthSearchGrid({input:state,window:{...window,targetMm:span+padding},trace:seed,obstacles:all,step})
@@ -87,7 +102,7 @@ function searchPair(pair,owner){
     const route=[]
     for(const id of ids){
      const next=grid.layers[Math.floor(id/grid.area)],q=grid.point(id)
-     if(next!==layer){route.push(...simplify(points).map(t=>wire(t,layer)),grid.via(q,{from:layer,to:next}));points=[];layer=next}
+     if(next!==layer){route.push(...simplify(points).map(t=>wire(t,layer)),{...grid.via(q,{from:layer,to:next}),layers:stack,via_diameter:srj.minViaPadDiameter,via_hole_diameter:srj.minViaHoleDiameter});points=[];layer=next}
      points.push(q)
     }
     points.push(to);route.push(...simplify(points).map(t=>wire(t,layer)))
@@ -107,6 +122,7 @@ function searchPair(pair,owner){
    }
  }
 
+ if(!chosen && Number(pair.name.split('-').at(-1))<4)console.log('POWER_SEARCH_BLOCKED',pair.name,JSON.stringify({from,to,attempts}))
  return chosen
 }
 for(const row of rows.toSorted((a,b)=>a.anchors.length-b.anchors.length)){

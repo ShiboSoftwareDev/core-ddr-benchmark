@@ -9,6 +9,20 @@ import {CopperIndex} from "../../bus-solver/lib/copper-index"
 import {boardSegmentIsClear} from "../../bus-solver/lib/board-outline"
 const read=p=>JSON.parse(gunzipSync(readFileSync("../"+p)).toString())
 const base=read("fresh/phase-5-input.json.gz"),circuit=read("fresh/circuit.json.gz").map(e=>e.type==="pcb_plated_hole"&&["hole_with_polygon_pad","pill_hole_with_rect_pad","circular_hole_with_rect_pad"].includes(e.shape)?{...e,hole_offset_x:e.hole_offset_x??0,hole_offset_y:e.hole_offset_y??0}:e)
+const physicalInput=base,physicalCircuit=circuit,physicalLayout=read("circuits/icepi-sbc.json.gz")
+const physicalGraphics=JSON.parse(readFileSync(process.cwd().endsWith("/checks")?"../fresh/physical-graphics.json":"fresh/physical-graphics.json","utf8"))
+const more=physicalGraphics.flatMap((g,i)=>g.path.slice(1).map((b,j)=>({type:"pcb_trace",pcb_trace_id:"component-graphic-"+i+"-"+j,connection_name:"@fabricated-graphic-"+i,route:[g.path[j],b].map(p=>({...p,layer:g.layer,route_type:"wire",width:g.width}))})))
+const holes=physicalCircuit.filter(e=>e.type==="pcb_hole")
+const holeRule=physicalLayout.designRules?.min_hole_clearance??physicalLayout.rules?.min_hole_clearance??0.2
+const difference=Math.max(0,holeRule-(physicalInput.minTraceToPadEdgeClearance??0))
+for(const hole of holes){
+ const width=hole.hole_diameter??hole.hole_width??hole.diameter??hole.width
+ const height=hole.hole_height??hole.height??width
+ if(!(width>0&&height>0))continue
+ physicalInput.obstacles.push({type:"hole",shape:width===height?"circle":"rect",center:{x:hole.x,y:hole.y},width:width+2*difference,height:height+2*difference,ccwRotationDegrees:hole.ccw_rotation??0,layers:["top","inner1","inner2","bottom"],connectedTo:[]})
+}
+console.log("SCENE_PHYSICAL_COPPER",JSON.stringify({graphics:physicalGraphics.length,holes:holes.length,holeRule,ruleGroups:Object.keys(physicalLayout).filter(k=>k.toLowerCase().includes("rule")),hole:holes[0]}))
+
 const rows=read("prepared/remaining.json.gz").filter(r=>r.group==="Supply")
 const srj=base,netMap=getFullConnectivityMapFromCircuitJson(circuit),id=n=>netMap.getNetConnectedToId(n)??n,geo=getCopperPourConnectivity(circuit,netMap)
 const pours=circuit.filter(e=>e.type==="pcb_copper_pour").map(e=>({source:e,root:geo.physicalRoots.get(e.pcb_copper_pour_id),poly:getPourPolygon(e)}))
@@ -21,7 +35,7 @@ for(const row of rows.toSorted((a,b)=>a.conn.pointsToConnect.length-b.conn.point
  const net=row.conn.name,owner=id(net),width=row.conn.nominalTraceWidth??srj.minTraceWidth
  const conn={...row.conn,name:owner}
  const input={...srj,obstacles,traces:[...fixed,...plans].map(t=>({...t,connection_name:id(t.connection_name),route:t.route.map(p=>p.route_type==="via"?{...p,layers:stack}:p)}))}
- const all=fixedCopper(input),index=new CopperIndex(all),landIndex=new CopperIndex(fixedCopper({...input,traces:[]})),viaLocations=input.traces.flatMap(t=>t.route.filter(p=>p.route_type==="via"))
+ const all=fixedCopper({...input,traces:[...input.traces,...more]}),index=new CopperIndex(all),landIndex=new CopperIndex(fixedCopper({...input,traces:[]})),viaLocations=input.traces.flatMap(t=>t.route.filter(p=>p.route_type==="via"))
  const scenes=new Map(stack.map(layer=>[layer,new VectorScene(input,{...conn,pointsToConnect:[{x:0,y:0,layer}]},width,all)]))
  const regionPours=pours.filter(p=>p.source.source_net_id===net&&p.root!==undefined)
  const points=row.conn.pointsToConnect.map(p=>({...p,root:geo.physicalRoots.get(p.pcb_port_id)??p.pcb_port_id}))
