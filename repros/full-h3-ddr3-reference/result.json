@@ -1,0 +1,164 @@
+{
+  "fixture": "https://github.com/tscircuit/core/blob/8104fb62921da43a8ff44a3ab1aa0cd9f0dfcba0/tests/fixtures/h3-ddr/full-board/board.tsx",
+  "sdk": "tscircuit@0.0.3306",
+  "fixBuild": "https://github.com/ShiboSoftwareDev/core-ddr-benchmark/actions/runs/46698674123/artifacts/15514249799",
+  "fixPackagesSha256": {
+    "tscircuit-capacity-autorouter-0.0.1169.tgz": "e92267283e8b09d1d004f1939404cd7f5f844f7fb51422024795590a6c31d5c0",
+    "tscircuit-core-0.0.2495.tgz": "416835e5bffd7d9ab7ede249b40d77a4c16568c21550fcb60aa1a0db5f17ebca",
+    "tscircuit-fanout-solver-0.0.93.tgz": "319660ea8e45666ba9ff9f19707e8f83e8f10f7b788c0823dd1cc45cd09aaf10"
+  },
+  "pcbPngSha256": "dd72cc34e22c1c8cd521965d7daa1be405a4d93e0d19bb702e8668bdfdea5c74",
+  "phasesReached": [
+    "BYTE0"
+  ],
+  "cpuStrobeBalls": {
+    "SDQS0P": "R20",
+    "SDQS0N": "R21"
+  },
+  "published": {
+    "initialCopper": {
+      "traces": 0,
+      "vias": 0,
+      "preloaded": 0
+    },
+    "parts": 20,
+    "pads": 479,
+    "requested": 59,
+    "terminals": 198,
+    "connected": [],
+    "pcbTraces": 0,
+    "vias": 0,
+    "timing": [
+      {
+        "name": "DU1 byte0 DQ to DQS (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 1.27
+      },
+      {
+        "name": "DU1 DQS0 pair (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 0.254
+      },
+      {
+        "name": "DU1 byte1 DQ to DQS (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 1.27
+      },
+      {
+        "name": "DU1 DQS1 pair (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 0.254
+      },
+      {
+        "name": "DU1 clock pair (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 0.254
+      },
+      {
+        "name": "DU1 DQS to CK (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 20.32
+      },
+      {
+        "name": "DU1 address/command to CK (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 15.24
+      },
+      {
+        "name": "DU1 byte0 DM to DQS (original matching)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 1.327098
+      },
+      {
+        "name": "DU1 byte1 DM to DQS (original matching)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 0.16774
+      }
+    ],
+    "routerErrors": [
+      "Fanout failed for U1: only 9 of 11 connections could escape to the breakout boundary. The breakout boundary is 2.925mm from the pads at its narrowest point, which all 11 escapes have to share. Give the fanout more room by increasing the breakout's padding, or by extending the breakout to include the parts crowding it (decoupling capacitors, series resistors) so their pads sit inside the boundary instead of against it."
+    ]
+  },
+  "existingFixes": {
+    "initialCopper": {
+      "traces": 0,
+      "vias": 0,
+      "preloaded": 0
+    },
+    "parts": 20,
+    "pads": 479,
+    "requested": 59,
+    "terminals": 198,
+    "connected": [],
+    "pcbTraces": 0,
+    "vias": 0,
+    "timing": [
+      {
+        "name": "DU1 byte0 DQ to DQS (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 1.27
+      },
+      {
+        "name": "DU1 DQS0 pair (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 0.254
+      },
+      {
+        "name": "DU1 byte1 DQ to DQS (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 1.27
+      },
+      {
+        "name": "DU1 DQS1 pair (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 0.254
+      },
+      {
+        "name": "DU1 clock pair (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 0.254
+      },
+      {
+        "name": "DU1 DQS to CK (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 20.32
+      },
+      {
+        "name": "DU1 address/command to CK (Allwinner)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 15.24
+      },
+      {
+        "name": "DU1 byte0 DM to DQS (original matching)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 1.327098
+      },
+      {
+        "name": "DU1 byte1 DM to DQS (original matching)",
+        "status": "incomplete",
+        "actualSkewMm": null,
+        "maxLengthSkew": 0.16774
+      }
+    ],
+    "routerErrors": [
+      "Fanout failed for U1: only 9 of 11 connections could escape to the breakout boundary. The breakout boundary is 2.925mm from the pads at its narrowest point, which all 11 escapes have to share. Give the fanout more room by increasing the breakout's padding, or by extending the breakout to include the parts crowding it (decoupling capacitors, series resistors) so their pads sit inside the boundary instead of against it."
+    ]
+  }
+}
