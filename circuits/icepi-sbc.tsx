@@ -1,4 +1,3 @@
-import { IcePiPowerFanout, planeDropPins, ddrPhaseIndex } from "./icepi-power-fanout"
 import { IcePiDdrRouting } from "./icepi-ddr-routing"
 import { IcePiSbcPart } from "./icepi-sbc-part"
 import { icePiDdrSource, icePiSbcLayout } from "./icepi-sbc-source"
@@ -7,6 +6,18 @@ const ddrNetNames = new Set(
   icePiDdrSource.traces.map((trace) => trace.nativeNet),
 )
 const { parts, nets, pours, outline, rules, silkscreens } = icePiSbcLayout
+const packages = parts.filter(part => /bga/i.test(part.footprint))
+const signalNets = nets.filter(net => net.pins.length > 1 && !ddrNetNames.has(net.name)
+  && !net.name.startsWith("+") && net.name !== "GND" && net.name !== "/H3/AGND")
+const reachesPackage = net => net.pins.some(pin => packages.some(part => pin.startsWith("."+part.name+" ")))
+const isStorage = net => net.name.startsWith("/H3/SD_") || /\/H3\/(?:~\{)?eMMC_/.test(net.name)
+const phases = [
+  { name: "Peripheral signals", nets: signalNets.filter(net => !reachesPackage(net)) },
+  { name: "Processor I/O", nets: signalNets.filter(net => reachesPackage(net) && !isStorage(net)) },
+  { name: "SD and eMMC", nets: signalNets.filter(isStorage) },
+]
+const phaseByNet = new Map(phases.flatMap((phase, i) => phase.nets.map(net => [net.name,i+1] as const)))
+console.log("SIGNAL_GROUPS",phases.map(p=>[p.name,p.nets.length]))
 
 /** The complete four-layer CM0 PCB, placed in board-world mm, +X right, +Y up.
  * DDR routes first. Core routes the remaining nets and fills the original power planes.
@@ -37,15 +48,17 @@ export function IcePiSbc() {
       {parts.map((part) => (
         <IcePiSbcPart key={part.name} part={part} />
       ))}
-      <IcePiDdrRouting source={icePiDdrSource} phaseIndex={ddrPhaseIndex} />
-      <IcePiPowerFanout />
+      <IcePiDdrRouting source={icePiDdrSource} />
+      {phases.map((phase, index) => <autoroutingphase key={phase.name} name={phase.name}
+        phaseIndex={index + 1} connections={phase.nets.map(net => net.selectorName)} autorouter="auto_local" />)}
       {nets
         .filter((net) => !ddrNetNames.has(net.name))
         .map((net) => (
           <net
             key={net.name}
             name={net.selectorName}
-            connectsTo={net.pins.filter((pin) => !planeDropPins.has(pin))}
+            routingPhaseIndex={phaseByNet.get(net.name)}
+            connectsTo={net.pins}
             nominalTraceWidth={net.width}
             isGroundNet={net.name === "GND" || net.name === "/H3/AGND"}
             isPowerNet={net.name.startsWith("+")}
