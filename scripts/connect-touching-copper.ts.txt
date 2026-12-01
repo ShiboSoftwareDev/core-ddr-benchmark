@@ -1,0 +1,65 @@
+function connectOverlappingCopper({
+  input, graph, segments, traces, from, to, connectionName,
+}: {
+  input: SimpleRouteJson
+  graph: CopperGraph
+  segments: CopperWireSegment[]
+  traces: Trace[]
+  from: Terminal
+  to: Terminal
+  connectionName: ConnectionName
+}) {
+  const radii = new Map<number, number>()
+  const vias: {point: Terminal; radius: number}[] = []
+  const layers = getCopperLayerNames(input.layerCount)
+  const ownSource = input.connections.find(c => c.name === connectionName)?.source_trace_id
+  for (const t of traces) {
+    if (t.connection_name !== connectionName && t.source_trace_id !== connectionName && (!ownSource || t.source_trace_id !== ownSource)) continue
+    for (const q of t.route) {
+      if (q.route_type === "wire") {
+        const i=getOrAddCopperNode(graph,q)
+        radii.set(i,Math.max(radii.get(i)??0,q.width/2))
+      } else {
+        const radius=(q.via_diameter??input.minViaPadDiameter??0.6)/2
+        for (const layer of getRouteViaSpanLayers({fromLayer:q.from_layer,toLayer:q.to_layer,layers:q.layers,layerNames:layers,allowBlindAndBuriedVias:input.allowBlindAndBuriedVias??false})) {
+          const point={...q,layer},i=getOrAddCopperNode(graph,point)
+          radii.set(i,Math.max(radii.get(i)??0,radius))
+          vias.push({point,radius})
+        }
+      }
+    }
+  }
+  const pads = [from,to].flatMap(point=>{
+    const obstacle=input.obstacles.find(o=>o.layers.includes(point.layer)&&distance(o.center,point)<1e-5)
+    if(!obstacle)return []
+    const c=Math.cos((obstacle.ccwRotationDegrees??0)*Math.PI/180),s=Math.sin((obstacle.ccwRotationDegrees??0)*Math.PI/180)
+    const contains=(p: Terminal,r: number)=>{
+      if(obstacle.shape==="circle")return distance(point,p)<=obstacle.width/2+r+1e-8
+      const x=p.x-point.x,y=p.y-point.y
+      return Math.hypot(Math.max(0,Math.abs(x*c+y*s)-obstacle.width/2),Math.max(0,Math.abs(-x*s+y*c)-obstacle.height/2))<=r+1e-8
+    }
+    return [{point,contains}]
+  })
+  const lands=[...pads,...vias.map(({point,radius})=>({point,contains:(p:Terminal,r:number)=>distance(point,p)<=radius+r+1e-8}))]
+  const link = (i:number,j:number)=>connectCopper({graph,fromNode:i,toNode:j,lengthMm:distance(graph.points[i],graph.points[j])})
+  for (const {point,contains} of lands) {
+    const center=getOrAddCopperNode(graph,point)
+    for(const [a,b] of segments) {
+      if(a.layer!==point.layer)continue
+      const dx=b.x-a.x,dy=b.y-a.y,squared=dx*dx+dy*dy
+      if(squared<1e-16)continue
+      const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/squared))
+      const near={x:a.x+t*dx,y:a.y+t*dy,layer:a.layer}
+      if(contains(near,a.width/2))link(center,getOrAddCopperNode(graph,near))
+    }
+  }
+  const vertices=graph.points.length
+  for(let i=0;i<vertices;i++){
+    const a=graph.points[i]
+    for(let j=i+1;j<vertices;j++){
+      const b=graph.points[j]
+      if(a.layer===b.layer&&distance(a,b)<=(radii.get(i)??0)+(radii.get(j)??0)+1e-8)link(i,j)
+    }
+    for(const {point,contains} of pads)if(point.layer===a.layer&&contains(a,radii.get(i)??0))link(i,getOrAddCopperNode(graph,point))
+  }
+}
