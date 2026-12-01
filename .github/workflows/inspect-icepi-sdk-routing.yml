@@ -1,4 +1,4 @@
-name: Test fanout phase ownership and the H3 storage handoff from TSX
+name: Test whether DDR can replan around generated supply escapes on the same placement
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,55 +6,50 @@ permissions:
   contents: read
   actions: read
 jobs:
-  regional:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 38
     strategy:
       fail-fast: false
       matrix:
-        mode: [dogbone, fanout]
+        copper: [bank, all]
     env:
-      ICEPI_FANOUT: ${{ matrix.mode }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
+      ESCAPES: ${{ matrix.copper }}
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
         with:
+          repository: tscircuit/bus-lanes-solver
+          ref: 23efe688dcfe107e503b961fa13cd66f63c8f03e
+          path: bus-solver
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: icepi-integrated-stack
+          run-id: 46598711589
+          github-token: ${{ github.token }}
+          path: captured
+      - uses: actions/download-artifact@v4
+        with:
+          name: bus-repair-single-group-repair
+          run-id: 46610389398
+          github-token: ${{ github.token }}
+          path: ddr
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-full-board-plane-first
+          run-id: 46610129023
+          github-token: ${{ github.token }}
+          path: fanouts
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-      - uses: actions/download-artifact@v4
-        with:
-          name: latest-tested-router
-          run-id: 46616321426
-          github-token: ${{ github.token }}
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: core-implicit-fanout
-          run-id: 46614161843
-          github-token: ${{ github.token }}
-          path: core-package
-      - name: Install the SDK with the integration build
-        run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3305", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
+        with: { bun-version: 1.4.2 }
+      - working-directory: bus-solver
+        run: bun install --frozen-lockfile
+      - run: bun scripts/check-icepi-future-power-access.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fresh-bga-${{ matrix.mode }}
-          path: routing-results
+          name: jointly-planned-ddr-${{ matrix.copper }}
+          path: candidate
+          if-no-files-found: ignore
