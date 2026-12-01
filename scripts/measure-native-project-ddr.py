@@ -98,13 +98,16 @@ def named_clock_path(native,ports,mode):
     result=distance(g,*ends)
     assert result is not None,(native,ends)
     return result
-measured={};used_depths={};counts={}
+measured={};used_depths={};counts={};stackup_paths={}
 for conn in srj["connections"]:
     name=conn["name"]
     native=nets[name]
+    ends=conn["pointsToConnect"]
+    path=paths.get(name,{"from":ends[0],"to":ends[1]})
+    stackup_paths[name]=named_clock_path(native,path,"used")
     if len(conn["pointsToConnect"]) != 2:
         measured[name]=named_clock_path(native,paths[name],"barrel")
-        used_depths[name]=named_clock_path(native,paths[name],"used")
+        used_depths[name]=stackup_paths[name]
         continue
     tracks=[t for t in board.GetTracks() if t.GetNetname()==native]
     via_lengths=0
@@ -130,8 +133,8 @@ def reports(lengths):
         passed=(not limit or skew<=limit+1e-6) and min(members)>=bus.get("minLength",0)-1e-6 and max(members)<=bus.get("maxLength",1e6)+1e-6
         out.append({"name":bus.get("name",bus["busId"]),"passed":passed,"mm":skew,"skewLimit":limit,"min":bus.get("minLength"),"max":bus.get("maxLength"),"mode":mode})
     return out
-for label,lengths in [("KICAD_PROJECT_TIMING",measured),("PHYSICAL_CLOCK_LAYER_TRAVEL",{**measured,**used_depths})]:
+for label,lengths in [("KICAD_PROJECT_TIMING",measured),("KICAD_NET_LENGTH_WITH_MEASURED_CLOCK_BRANCH",{**measured,**used_depths}),("STACKUP_PAD_TO_PAD",stackup_paths)]:
     rows=reports(lengths)
     print(label,json.dumps({"pass":sum(b["passed"] for b in rows),"of":len(rows),"failed":[b for b in rows if not b["passed"]]}))
 
-Path("native/project-timing.json").write_text(json.dumps({"rules":reports(measured),"nets":counts,"throughViaSpan":span,"clockPathBarrel":{nets[n]:measured[n] for n in used_depths},"clockPathUsedLayers":{nets[n]:v for n,v in used_depths.items()}},indent=2))
+Path("native/project-timing.json").write_text(json.dumps({"rules":reports({**measured,**used_depths}),"stackupPadRules":reports(stackup_paths),"stackupPadLengths":{nets[k]:v for k,v in stackup_paths.items()},"nets":counts,"throughViaSpan":span,"clockPathBarrel":{nets[n]:measured[n] for n in used_depths},"clockPathUsedLayers":{nets[n]:v for n,v in used_depths.items()}},indent=2))
