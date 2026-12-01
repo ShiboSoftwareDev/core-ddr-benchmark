@@ -1,4 +1,4 @@
-name: Place both supply fields around a single independent DDR plan and match from that plan
+name: Locate the first solver that doubles back a completed ordinary signal
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,62 +6,50 @@ permissions:
   contents: read
   actions: read
 jobs:
-  routing:
+  processor:
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    timeout-minutes: 58
     strategy:
       fail-fast: false
       matrix:
-        ranking: [contacts, timing, shortest]
+        include:
+          - {mode: main, ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c}
+          - {mode: repaired, ref: 3baad8641d20cce0b0b2fe9130509978eac754f1}
     env:
-      RANKING: ${{ matrix.ranking }}
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
+        with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
+          repository: tscircuit/tscircuit-autorouter
+          ref: ${{ matrix.ref }}
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
+        with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: fresh-dedicated-ddr-supply
+          name: fresh-interface-groups
           run-id: 46622052070
           github-token: ${{ github.token }}
           path: fresh
       - uses: actions/download-artifact@v4
         with:
-          name: bus-repair-finite-search
-          run-id: 46622271770
+          name: automatic-interface-split-short-first
+          run-id: 46635838323
           github-token: ${{ github.token }}
-          path: matched
-      - uses: actions/download-artifact@v4
-        with:
-          name: native-matcher-controller-supply
-          run-id: 46636077651
-          github-token: ${{ github.token }}
-          path: capture
-      - working-directory: fanout
-        run: bun install --frozen-lockfile
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - run: bun scripts/plan-both-supply-fields.ts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: both-supply-input-${{ matrix.ranking }}
-          path: plane-options
-      - run: timeout 71m bun scripts/fit-both-supply-fields.ts
+          path: checkpoint
+      - working-directory: autorouter
+        run: |
+          bun install --frozen-lockfile
+          if [ "$MODE" = repaired ]; then git apply ../scripts/icepi-preload-via.patch; fi
+          cp ../scripts/locate-first-routing-loop.ts scripts/
+          if [ "$MODE" = repaired ]; then python3 ../scripts/keep-saved-copper-identity.py; fi
+          timeout 50m bun scripts/locate-first-routing-loop.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: both-supply-output-${{ matrix.ranking }}
-          path: measured
+          name: first-native-routing-loop-${{ matrix.mode }}
+          path: calculated
+          if-no-files-found: ignore
