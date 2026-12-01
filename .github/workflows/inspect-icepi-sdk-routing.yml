@@ -1,4 +1,4 @@
-name: Keep previously rejected pad escapes out of the next search and verify full-board copper together
+name: Join ground islands using their real copper and use durable physical pad identity for escape alternatives
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        schedule: [signals, all]
+        schedule: [all]
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -80,7 +80,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: persistent-escape-access-with-ddr-${{ matrix.schedule }}
+          name: stable-pad-access-with-ddr-${{ matrix.schedule }}
           path: repaired
       - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
@@ -93,8 +93,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-persistent-escape-access-${{ matrix.schedule }}
+          name: native-stable-pad-access-${{ matrix.schedule }}
           path: native
+
 
   ground:
     runs-on: ubuntu-24.04
@@ -108,122 +109,19 @@ jobs:
           run-id: 46688607299
           github-token: ${{ github.token }}
           path: native
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=4 install --no-install-recommends -y kicad
-          rm -f native/cm0.kicad_dru
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          /usr/bin/python3 scripts/measure-ground-opens-against-source-plane.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: measured-ground-components-with-inner-tracks
-          path: |
-            native/produced.json
-            native/plane-clear-of-signal-tracks.json
-
-  connect:
-    strategy:
-      fail-fast: false
-      matrix:
-        specimen: [original-timing, rerouted-timing]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 115
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/checks
-          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
-          path: checks
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/copper-pour-solver
-          ref: c019580a2d104fd0087625c4b23114e51cae3453
-          path: pours
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
           name: cold-whole-board-memory-and-io-cpu-supply
           run-id: 46646497447
           github-token: ${{ github.token }}
           path: fresh
-      - uses: actions/download-artifact@v4
-        with:
-          name: routed-all-reachable-package-pins
-          run-id: 46688607299
-          github-token: ${{ github.token }}
-          path: previous
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/via-stitch-solver
-          ref: 64f2ac7781b795bdc0d74ba411988e60767fa653
-          path: stitch
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bga-escape-routing-solver
-          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
-          path: bga
-          persist-credentials: false
-      - working-directory: bga
-        run: |
-          bun install --frozen-lockfile
-          sed -i 's/const maxSteps = 3 \* cellsPerBallPitch/const maxSteps = Math.max(grid.columns, grid.rows) * Math.SQRT2/' lib/bga-escape-routing/findTerminalEscape.ts
-      - working-directory: pours
-        run: bun install --frozen-lockfile
-      - working-directory: stitch
-        run: bun install --frozen-lockfile
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - uses: actions/download-artifact@v4
-        if: matrix.specimen == 'original-timing'
-        with:
-          name: routed-ddr-after-copper-contacts-nominal-contact
-          run-id: 46681425750
-          github-token: ${{ github.token }}
-          path: model
-      - uses: actions/download-artifact@v4
-        if: matrix.specimen == 'rerouted-timing'
-        with:
-          name: negotiated-bga-access-with-ddr-signals
-          run-id: 46692528383
-          github-token: ${{ github.token }}
-          path: model
-      - working-directory: checks
-        run: |
-          bun install --frozen-lockfile
-          cd ..
-          bun scripts/preserve-clean-generated-copper.ts
-          cd checks
-          mkdir -p scripts
-          cp ../scripts/refill-generated-copper-for-stitching.ts scripts/
-          bun scripts/refill-generated-copper-for-stitching.ts
-          python3 ../scripts/expose-segment-roots.py
-          cp ../scripts/prepare-joined-copper-components.ts scripts/
-          bun scripts/prepare-joined-copper-components.ts
-      - run: timeout 90m bun scripts/route-from-all-reachable-package-pins.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: 'full-board-with-correct-ddr-${{ matrix.specimen }}', path: next}
       - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
-          mkdir -p native
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          sudo apt-get -o Acquire::Retries=4 install --no-install-recommends -y kicad python3-shapely
+          rm -f native/cm0.kicad_dru
           curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          cp model/input.json.gz fresh/phase-1-input.json.gz
-          /usr/bin/python3 scripts/check-pure-tsx-board.py
-          /usr/bin/python3 scripts/measure-native-project-ddr.py
+          /usr/bin/python3 -u scripts/connect-overlapping-ground-regions.py
       - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: 'native-board-with-correct-ddr-${{ matrix.specimen }}', path: native}
+        with:
+          name: native-board-with-required-ground-stitches
+          path: native

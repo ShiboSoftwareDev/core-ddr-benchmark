@@ -26,7 +26,8 @@ for(const batch of [routed,...(existsSync("initial-fit/output.json.gz")?[read("i
 }
 writeFileSync("blocked-carriers.json",JSON.stringify([...history]))
 const held=timings.filter(t=>history.has(signature(t)))
-const original=p=>byVia.get(key(p.route.find(q=>q.route_type==="via")))
+const byPort=new Map(before.traces.filter(t=>t.route[0]?.start_pcb_port_id&&t.pcb_trace_id.startsWith("future-pad-")).map(t=>[t.route[0].start_pcb_port_id,byVia.get(key(t.route.find(q=>q.route_type==="via")))]))
+const original=t=>{const via=t.route.find(q=>q.route_type==="via"),f=byPort.get(t.route[0].start_pcb_port_id)??byVia.get(key(via));return f?{...f,via}:undefined}
 for(const t of retained){const f=original(t);if(!f)throw Error("Unknown BGA landing");reports.push(f)}
 console.log("UNMOVABLE_CARRIERS",JSON.stringify({remainingPads:[...retry],timings:held.map(t=>t.connection_name),retained:selected.length}))
 
