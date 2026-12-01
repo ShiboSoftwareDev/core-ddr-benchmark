@@ -1,4 +1,4 @@
-name: Cold-route the source ground plane and compare the original DDR signal layers
+name: Measure full-board connectivity using the existing provider from zero generated copper
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,105 +6,57 @@ permissions:
   contents: read
   actions: read
 jobs:
-  cold:
-    strategy:
-      fail-fast: false
-      matrix:
-        layers: [source-plane, source-plane-and-signal-layers]
-    env:
-      MEMORY_SUPPLIES: cpu-supply
-      ICEPI_IO_ORDER: peripherals-first
-    runs-on: ubuntu-latest
-    timeout-minutes: 185
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-      - uses: actions/download-artifact@v4
-        with:
-          name: router-with-ordinary-gap-clearance
-          run-id: 46678349699
-          github-token: ${{ github.token }}
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: current-core-with-physical-ddr-lengths
-          run-id: 46683092129
-          github-token: ${{ github.token }}
-          path: core-package
-      - uses: actions/checkout@v4
-        with:
-          ref: 00d1c1497e3513ce8e51d52779985dc9e4e70859
-          path: source-board
-          persist-credentials: false
-      - name: Use the complete source placement and normal TSX entry point
-        run: |
-          cp source-board/circuits/icepi-{sbc,ddr-routing,power-fanout}.tsx circuits/
-          cp source-board/scripts/inspect-icepi-sdk-routing.tsx scripts/
-          sed -i '/^          layer={pour.layer}$/a\          unbroken={pour.layer === "inner1" \&\& pour.selectorName === "GND"}' circuits/icepi-sbc.tsx
-          if [ "${{ matrix.layers }}" = source-plane-and-signal-layers ]; then sed -i 's/pcbAllowedLayers={source.signalLayers}/pcbAllowedLayers={["top", "bottom"]}/' circuits/icepi-ddr-routing.tsx; fi
-          rg 'unbroken|pcbAllowedLayers' circuits/icepi-*.tsx
-      - name: Install the SDK with the integration build
-        run: |
-          node --input-type=module <<'JS'
-          import { readdirSync, writeFileSync } from "node:fs"
-          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
-          if (!tarball) throw new Error("Missing autorouter tarball")
-          writeFileSync("package.json", JSON.stringify({
-            name: "icepi-cold-sdk-integration", private: true, type: "module",
-            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
-            overrides: {
-              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
-              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
-            },
-          }))
-          JS
-          bun install
-          sha256sum packages/*.tgz
-      - name: Render the full production TSX from empty copper
-        run: timeout --kill-after=30s 170m bun scripts/inspect-icepi-sdk-routing.tsx
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: cold-sdk-plane-boundaries-${{ matrix.layers }}
-          path: routing-results
-  validate:
-    needs: cold
-    strategy:
-      fail-fast: false
-      matrix:
-        layers: [source-plane, source-plane-and-signal-layers]
-    if: always()
+  route:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '25'}
       - uses: actions/download-artifact@v4
-        with: {name: 'cold-sdk-plane-boundaries-${{ matrix.layers }}', path: fresh}
+        with:
+          name: native-contacts-nominal-contact
+          run-id: 46681425750
+          github-token: ${{ github.token }}
+          path: measured
+      - uses: actions/download-artifact@v4
+        with:
+          name: routed-ddr-after-copper-contacts-nominal-contact
+          run-id: 46681425750
+          github-token: ${{ github.token }}
+          path: height
+      - uses: actions/download-artifact@v4
+        with:
+          name: cold-protected-memory-io-peripherals-first
+          run-id: 46653731680
+          github-token: ${{ github.token }}
+          path: fresh
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: 1.4.2}
+      - run: bun scripts/check-kicad-connected-layers.ts
       - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
           sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
-          mkdir -p native
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          python3 scripts/prepare-produced-copper.py
-          /usr/bin/python3 scripts/check-pure-tsx-board.py
+          mkdir -p control native
+          cp measured/cm0.kicad_pcb control/
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o control/cm0.kicad_pro
+          cp control/cm0.kicad_pro native/
+          /usr/bin/python3 scripts/export-complete-board-for-freerouting.py
+          curl -fsSL --retry 4 https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-2.6.0.jar -o freerouting.jar
+          echo 'a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729  freerouting.jar' | sha256sum -c
+      - name: Route every signal from empty copper using the original pad and zone geometry
+        run: |
+          java -Xmx5g -Djava.awt.headless=true -jar freerouting.jar -de control/cm0.dsn+control/cm0.kicad_pcb+control/cm0.kicad_pro -do control/cm0.ses --gui.enabled=false --api_server.enabled=false --usage_and_diagnostic_data.disable_analytics=true --router.max_threads=2 --router.autorouter.max_passes=100 --router.optimizer.enabled=false
+      - run: |
+          /usr/bin/python3 scripts/import-generated-control-routing.py
+          cp height/input.json.gz fresh/phase-1-input.json.gz
           /usr/bin/python3 scripts/measure-native-project-ddr.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: 'native-cold-board-original-signal-layer-${{ matrix.layers }}', path: native}
-      - name: Require full connectivity, copper clearance and timing
-        run: |
-          python3 - <<'PY'
-          import json,pathlib
-          read=lambda p:json.loads(pathlib.Path(p).read_text())
-          assert not read("fresh/summary.json")["routingErrors"]
-          assert not read("native/drc.json")["unconnected_items"]
-          assert not read("native/drc.json")["violations"]
-          t=read("native/project-timing.json")
-          assert all(r["passed"] for r in t["rules"]+t["stackupPadRules"])
-          PY
+        with:
+          name: freerouting-comparison-starting-at-empty-copper
+          path: |
+            native
+            control/cm0.ses
+            control/cm0.dsn
