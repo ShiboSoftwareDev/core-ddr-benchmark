@@ -1,4 +1,4 @@
-name: Follow the packaged autorouter through the native and independent DDR runs
+name: Route the eight DDR lanes displaced by eighteen validated RAM supply escapes
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,36 +6,50 @@ permissions:
   contents: read
   actions: read
 jobs:
-  stages:
+  routing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        mode: [controller-supply, ddr-supply, independent-controller]
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
+        method: [matched-only, reroute-displaced, replan-board]
     env:
-      MODE: ${{ matrix.mode }}
+      METHOD: ${{ matrix.method }}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/bus-lanes-solver
+          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
+          path: bus-solver
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: latest-tested-router
-          run-id: 46638957988
+          name: ram-supply-and-ddr-candidates
+          run-id: 46640643150
           github-token: ${{ github.token }}
-          path: packages
+          path: plane-options
       - uses: actions/download-artifact@v4
         with:
-          name: fresh-dedicated-${{ matrix.mode == 'ddr-supply' && 'ddr-supply' || 'controller-supply' }}
-          run-id: 46622052070
+          name: native-matcher-controller-supply
+          run-id: 46636077651
           github-token: ${{ github.token }}
-          path: fresh
+          path: capture
+      - uses: actions/download-artifact@v4
+        with:
+          name: latest-tested-router
+          run-id: 46616321426
+          github-token: ${{ github.token }}
+          path: packages
       - run: npm install --no-audit --no-fund --no-save ./packages/tscircuit-capacity-autorouter-*.tgz
-      - run: timeout --kill-after=15s 8m bun scripts/inspect-both-ddr-planners.ts || test $? = 124
+      - working-directory: bus-solver
+        run: bun install --frozen-lockfile
+      - run: timeout 78m bun scripts/route-displaced-ddr.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dual-ddr-stage-${{ matrix.mode }}
-          path: inspected
+          name: ddr-with-ram-supply-${{ matrix.method }}
+          path: measured
