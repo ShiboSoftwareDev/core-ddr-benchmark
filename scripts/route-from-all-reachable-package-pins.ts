@@ -12,7 +12,15 @@ import {signalWidth} from "../bus-solver/lib/repair-bus-dogbones"
 const read=p=>JSON.parse(gunzipSync(readFileSync(p)).toString())
 
 const {unfinished,board:srj}=read("fresh/copper-components.json.gz"),all=srj.traces.slice(),stack=getCopperLayerNames(srj.layerCount)
-const beforeIds=new Set(all.map(t=>t.pcb_trace_id)),raw=read("previous/after.json.gz")
+const beforeIds=new Set(all.map(t=>t.pcb_trace_id))
+let nextId=0
+function nextPackageTraceId(){
+ let id
+ do{id="routed-package-exits-"+nextId++}while(beforeIds.has(id))
+ beforeIds.add(id)
+ return id
+}
+const raw=read("previous/after.json.gz")
 import {BgaRoutingGrid} from "../bga/lib/bga-escape-routing/BgaRoutingGrid"
 import {BgaRoutingCopper} from "../bga/lib/bga-escape-routing/BgaRoutingCopper"
 import {findTerminalEscape} from "../bga/lib/bga-escape-routing/findTerminalEscape"
@@ -220,7 +228,7 @@ for(const row of order){
    let t
    try{t=searchPair(pair,row.owner,nearest(a,best[1]),nearest(b,best[0]))}catch(e){console.log("GEOMETRY_BETWEEN_COMPONENTS",row.name,String(e))}
    if(!t)continue
-   t.pcb_trace_id="routed-package-exits-"+added.length
+   t.pcb_trace_id=nextPackageTraceId()
    t.connection_name=row.owner
    all.push(t);added.push(t);unions.set(left,right)
    for(const p of t.route){if(p.route_type==="wire")anchors.push({x:p.x,y:p.y,layer:p.layer,root:right});else anchors.push({x:p.x,y:p.y,layers:stack,root:right})}

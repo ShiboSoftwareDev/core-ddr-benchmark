@@ -1,4 +1,4 @@
-name: Negotiate ordinary two-terminal nets around the DDR copper and verify the complete board
+name: Reconnect unfinished ordinary nets with stable identities for all previous solver-produced copper
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -91,6 +91,7 @@ jobs:
         run: |
           bun install --frozen-lockfile
           mkdir -p scripts
+          bun ../scripts/restore-unique-generated-trace-ids.ts
           cp ../scripts/refill-generated-copper-for-stitching.ts scripts/
           bun scripts/refill-generated-copper-for-stitching.ts
           python3 ../scripts/expose-segment-roots.py
