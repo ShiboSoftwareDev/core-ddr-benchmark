@@ -1,4 +1,4 @@
-name: Audit the automatic boundary and plane routes that the production fanout search already visited
+name: Replan neighboring mesh crossings that cannot both fit the PCB clearance
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,39 +6,43 @@ permissions:
   contents: read
   actions: read
 jobs:
-  fanout:
+  processor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 56
     strategy:
       fail-fast: false
       matrix:
-        sites: [memory, memory-and-storage]
+        mode: [as-planned, reverse-order]
     env:
-      REGION: ${{ matrix.sites }}
-      ORDER: failed-first
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/fanout-solver
-          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
-          path: fanout
+          repository: tscircuit/tscircuit-autorouter
+          ref: 3baad8641d20cce0b0b2fe9130509978eac754f1
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: scoped-regions-${{ matrix.sites }}
-          run-id: 46628161541
+          name: fresh-interface-groups
+          run-id: 46622052070
           github-token: ${{ github.token }}
           path: fresh
-      - working-directory: fanout
-        run: bun install --frozen-lockfile
-      - run: bun scripts/inspect-joint-fanout-candidates.ts
+      - working-directory: autorouter
+        run: |
+          bun install --frozen-lockfile
+          git apply ../scripts/icepi-preload-via.patch
+          cp ../scripts/check-icepi-processor-ports.ts scripts/
+          python3 ../scripts/keep-saved-copper-identity.py
+          python3 ../scripts/include-cramped-crossing-spans.py
+          timeout 48m bun scripts/check-icepi-processor-ports.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-fanout-options-${{ matrix.sites }}
+          name: cramped-span-replan-${{ matrix.mode }}
           path: calculated
           if-no-files-found: ignore
