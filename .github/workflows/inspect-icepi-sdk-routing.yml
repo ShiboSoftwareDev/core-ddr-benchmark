@@ -1,0 +1,87 @@
+name: Inspect full iCE/Pi routing
+
+on:
+  push:
+    branches: [bench/cold-icepi-cm0-sdk-routing]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  route:
+    name: Route with ${{ matrix.router }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        router: [published-sdk, upstream-router, core-pr]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Install the selected routing packages
+        env:
+          ROUTER_BUILD: ${{ matrix.router }}
+        run: |
+          node --input-type=module <<'JS'
+          import { writeFileSync } from "node:fs"
+          const overrides = {}
+          if (process.env.ROUTER_BUILD === "upstream-router") {
+            overrides["@tscircuit/capacity-autorouter"] = "0.0.1169"
+          }
+          if (process.env.ROUTER_BUILD === "core-pr") {
+            overrides["@tscircuit/core"] = "https://pkg.pr.new/tscircuit/core/@tscircuit/core@443ad12"
+          }
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-routing-benchmark",
+            private: true,
+            type: "module",
+            dependencies: { tscircuit: "0.0.3305", react: "19.1.0" },
+            overrides,
+          }))
+          JS
+          bun install
+      - name: Record the packages resolved from the SDK and Core
+        run: |
+          mkdir -p routing-results
+          node --input-type=module <<'JS'
+          import { readFileSync, existsSync, writeFileSync } from "node:fs"
+          import { createRequire } from "node:module"
+          import { dirname, join } from "node:path"
+          function resolvePackage(requireFrom, packageName) {
+            const entrypoint = requireFrom.resolve(packageName)
+            let directory = dirname(entrypoint)
+            while (directory !== dirname(directory)) {
+              const manifest = join(directory, "package.json")
+              if (existsSync(manifest)) {
+                const source = JSON.parse(readFileSync(manifest, "utf8"))
+                if (source.name === packageName) return { entrypoint, version: source.version }
+              }
+              directory = dirname(directory)
+            }
+            throw new Error("Missing package manifest for " + packageName)
+          }
+          const sdk = resolvePackage(createRequire(import.meta.url), "tscircuit")
+          const core = resolvePackage(createRequire(sdk.entrypoint), "@tscircuit/core")
+          const fromCore = createRequire(core.entrypoint)
+          const packages = {
+            sdk, core,
+            autorouter: resolvePackage(fromCore, "@tscircuit/capacity-autorouter"),
+            bus: resolvePackage(fromCore, "@tscircuit/bus-lanes-solver"),
+          }
+          console.log(packages)
+          writeFileSync("routing-results/packages.json", JSON.stringify(packages, null, 2))
+          JS
+      - name: Render the full board and capture its routing phases
+        run: bun scripts/inspect-icepi-sdk-routing.tsx
+      - name: Retain the inputs, outputs and phase events
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: icepi-${{ matrix.router }}
+          path: routing-results/
