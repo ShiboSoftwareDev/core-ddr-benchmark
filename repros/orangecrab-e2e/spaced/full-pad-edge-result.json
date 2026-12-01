@@ -1,0 +1,106 @@
+{
+  "boardFixture": "1c0d1027f7619fab330de6bf7e374d97b92f6738",
+  "coreRepro": "tscircuit/core#6015",
+  "phase": "debug",
+  "phaseName": "JTAG",
+  "initialCopper": {
+    "traces": 0,
+    "vias": 0,
+    "preloaded": 0
+  },
+  "comparisons": {
+    "peripherals": {
+      "before": {
+        "components": 163,
+        "pads": 893,
+        "nets": 170,
+        "routableNets": 152,
+        "connectedNets": 85,
+        "pcbTraces": 126,
+        "vias": 149,
+        "geometryErrors": [],
+        "membershipErrors": [],
+        "copperFindings": {
+          "overlap": 0,
+          "padTrace": 2,
+          "viaTrace": 0,
+          "viaPad": 1,
+          "viaSpacing": 0,
+          "contiguous": 0,
+          "viaInPad": 0,
+          "holeTrace": 0
+        }
+      },
+      "after": {
+        "components": 163,
+        "pads": 893,
+        "nets": 170,
+        "routableNets": 152,
+        "connectedNets": 85,
+        "pcbTraces": 126,
+        "vias": 148,
+        "geometryErrors": [],
+        "membershipErrors": [],
+        "copperFindings": {
+          "overlap": 0,
+          "padTrace": 0,
+          "viaTrace": 0,
+          "viaPad": 0,
+          "viaSpacing": 0,
+          "contiguous": 0,
+          "viaInPad": 0,
+          "holeTrace": 0
+        }
+      }
+    },
+    "JTAG": {
+      "before": {
+        "components": 163,
+        "pads": 893,
+        "nets": 170,
+        "routableNets": 152,
+        "connectedNets": 102,
+        "pcbTraces": 151,
+        "vias": 194,
+        "geometryErrors": [],
+        "membershipErrors": [],
+        "copperFindings": {
+          "overlap": 0,
+          "padTrace": 2,
+          "viaTrace": 0,
+          "viaPad": 0,
+          "viaSpacing": 0,
+          "contiguous": 0,
+          "viaInPad": 0,
+          "holeTrace": 0
+        }
+      },
+      "after": {
+        "components": 163,
+        "pads": 893,
+        "nets": 170,
+        "routableNets": 152,
+        "connectedNets": 102,
+        "pcbTraces": 151,
+        "vias": 202,
+        "geometryErrors": [],
+        "membershipErrors": [],
+        "copperFindings": {
+          "overlap": 0,
+          "padTrace": 0,
+          "viaTrace": 0,
+          "viaPad": 0,
+          "viaSpacing": 0,
+          "contiguous": 0,
+          "viaInPad": 0,
+          "holeTrace": 0
+        }
+      }
+    }
+  },
+  "timing": {
+    "met": 0,
+    "exceeded": 10,
+    "incomplete": 0
+  }
+}
