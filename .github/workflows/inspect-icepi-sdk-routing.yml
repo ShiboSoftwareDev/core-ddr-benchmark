@@ -1,4 +1,4 @@
-name: Verify the cold SDK output through DDR and both later supply fanouts
+name: Reduce the repeated-crossing failure on current autorouter main
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,32 +6,47 @@ permissions:
   contents: read
   actions: read
 jobs:
-  verify:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+  processor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 39
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [observed, simple-runs]
+    env:
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.2 }
       - uses: actions/download-artifact@v4
         with:
-          name: fresh-full-board-controller-supply
-          run-id: 46638957988
+          name: fresh-interface-groups
+          run-id: 46622052070
           github-token: ${{ github.token }}
           path: fresh
-      - name: Use the finished native phase outputs
-        run: python scripts/prepare-cold-kicad-audit.py
-      - name: Install KiCad 9 and fetch the source board and project
+      - uses: actions/download-artifact@v4
+        with:
+          name: automatic-interface-split-short-first
+          run-id: 46635838323
+          github-token: ${{ github.token }}
+          path: checkpoint
+      - working-directory: autorouter
         run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get install --no-install-recommends -y kicad
-          kicad-cli version
-          mkdir -p native
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-      - run: /usr/bin/python3 scripts/verify-generated-icepi-ddr.py
-      - run: /usr/bin/python3 scripts/compare-icepi-native-lengths.py
+          bun install --frozen-lockfile
+          cp ../scripts/reduce-preload-return.ts scripts/
+          python ../scripts/inspect-revisited-ports.py
+          timeout 32m bun scripts/reduce-preload-return.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cold-memory-and-controller-audit
-          path: native
+          name: reduced-preload-return-${{ matrix.mode }}
+          path: calculated
+          if-no-files-found: ignore
