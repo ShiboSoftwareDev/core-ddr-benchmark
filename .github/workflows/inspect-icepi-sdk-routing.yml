@@ -1,4 +1,4 @@
-name: Preserve real RAM reference pad access while matching the DDR routes
+name: Prevent two nets from taking the same physical crossing through a BGA pad
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,42 +6,36 @@ permissions:
   contents: read
   actions: read
 jobs:
-  prepare:
+  nodes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        schedule: [ram,all-packages]
+        include:
+          - {source: 46668180656, artifact: cold-route-with-region-clearance-peripherals-first, sample: wireless, phase: 11, mode: dedup}
+          - {source: 46668180656, artifact: cold-route-with-region-clearance-peripherals-first, sample: wireless, phase: 11, mode: planned}
+          - {source: 46668180656, artifact: cold-route-with-region-clearance-peripherals-first, sample: wireless, phase: 11, mode: learned}
+          - {source: 46653731680, artifact: cold-protected-memory-io-processor-first, sample: gpio, phase: 7, mode: planned}
+          - {source: 46653731680, artifact: cold-protected-memory-io-processor-first, sample: storage, phase: 5, mode: planned}
     env:
-      INITIAL: ${{ matrix.schedule }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
+      PHASE: ${{ matrix.phase }}
+      GAP_MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/checks
-          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
-          path: checks
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bga-escape-routing-solver
-          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
-          path: bga
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: cold-protected-memory-io-peripherals-first
-          run-id: 46653731680
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.source }}
           github-token: ${{ github.token }}
           path: fresh
       - uses: actions/download-artifact@v4
@@ -50,55 +44,19 @@ jobs:
           run-id: 46654111675
           github-token: ${{ github.token }}
           path: prepared
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - working-directory: bga
-        run: bun install --frozen-lockfile
-      - run: bun scripts/keep-blocked-pads-reachable.ts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pad-escapes-and-displaced-ddr-${{ matrix.schedule }}
-          path: guard
-  fit:
-    needs: prepare
-    runs-on: ubuntu-24.04
-    timeout-minutes: 100
-    strategy:
-      fail-fast: false
-      matrix:
-        schedule: [ram,all-packages]
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
-      - uses: actions/download-artifact@v4
-        with: {name: "pad-escapes-and-displaced-ddr-${{ matrix.schedule }}",path: guard}
-      - uses: actions/download-artifact@v4
-        with:
-          name: cold-protected-memory-io-peripherals-first
-          run-id: 46653731680
-          github-token: ${{ github.token }}
-          path: fresh
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - run: timeout 80m bun scripts/fit-ddr-around-required-escapes.ts
+      - working-directory: autorouter
+        run: |
+          bun install --frozen-lockfile
+          git apply ../scripts/icepi-actual-drill-center.patch
+          python3 ../scripts/check-ordinary-crossings-at-gaps.py
+          bun test tests/features/preloaded-gap-crossing-clearance.test.ts tests/features/pipeline9-replans-excluded-clearance-gaps.test.ts
+          cp ../scripts/inspect-actual-failed-node.ts scripts/
+          cp ../scripts/read-real-port-owners.ts scripts/
+          bun scripts/read-real-port-owners.ts
+          bun scripts/inspect-actual-failed-node.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rerouted-ddr-for-pad-access-${{ matrix.schedule }}
-          path: guard
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
-          mkdir -p native
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          /usr/bin/python3 scripts/check-pure-tsx-board.py
-          /usr/bin/python3 scripts/compare-icepi-native-lengths.py
+          name: shared-crossing-geometry-${{ matrix.sample }}-${{ matrix.mode }}
+          path: calculated
+          if-no-files-found: ignore

@@ -30,14 +30,14 @@ function inspect(node,width){
  const copper=srj.traces.flatMap(t=>{const ps=t.route.flatMap((q,i)=>{const r=t.route[i+1];if(close(q.x,q.y)||r&&Math.abs((r.x+q.x)/2-node.center.x)<Math.abs(r.x-q.x)/2+node.width/2&&Math.abs((r.y+q.y)/2-node.center.y)<Math.abs(r.y-q.y)/2+node.height/2) return [[q,r]];return []});return ps.length?[{id:t.pcb_trace_id,owner:t.connection_name,near:ps}]:[]})
  console.log("ACTUAL_NODE_PADS",JSON.stringify(near).slice(0,6000))
  console.log("ACTUAL_NODE_TRACES",JSON.stringify(copper).slice(0,9000))
- save("local-copper-"+node.capacityMeshNodeId,{node,near,copper})
+ save("local-copper-"+node.capacityMeshNodeId.replaceAll(":","_"),{node,near,copper})
  const gates=p.map(p=>{
    const vias=srj.traces.flatMap(t=>t.route.filter(q=>q.route_type==="via").map(q=>({net:t.connection_name,id:t.pcb_trace_id,x:q.x,y:q.y,gap:Math.hypot(q.x-p.x,q.y-p.y)-(q.via_diameter??srj.minViaPadDiameter)/2-width/2}))).toSorted((a,b)=>a.gap-b.gap).slice(0,2)
    return {n:p.connectionName,z:p.z,x:p.x,y:p.y,vias}
  })
  console.log("PORT_DRILL_GAPS",JSON.stringify(gates).slice(0,7500))
  console.log("TERMINAL_NETS",JSON.stringify(p.map(t=>[t.connectionName,label(t.rootConnectionName??t.connectionName)])))
- save("node-"+node.capacityMeshNodeId,node)
+ save("node-"+node.capacityMeshNodeId.replaceAll(":","_"),node)
 }
 const proto=GrowShrinkHighDensityIntraNodeSolver.prototype
 const step=proto._step
