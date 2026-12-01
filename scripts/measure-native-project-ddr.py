@@ -42,10 +42,47 @@ assert len(readings)==48,(len(readings),[x["description"] for x in report["viola
 from source_skew import net_graph, distance
 from itertools import combinations
 from math import hypot
-stack=board.GetStackupOrDefault()
 layers={"top":pcb.F_Cu,"inner1":pcb.In1_Cu,"inner2":pcb.In2_Cu,"bottom":pcb.B_Cu}
-span=stack.GetLayerDistance(pcb.F_Cu,pcb.B_Cu)/1e6
-print("NATIVE_LAYER_HEIGHTS", {l:stack.GetLayerDistance(pcb.F_Cu,z)/1e6 for l,z in layers.items()})
+# KiCad 9 does not wrap BOARD_STACKUP in its Python bindings.
+# Read the layer definitions from the same board consumed by kicad-cli.
+def sexpr_at(text,start):
+    depth=0
+    for m in re.finditer(r'"(?:[^"\\]|\\.)*"|[()]',text[start:]):
+        token=m[0]
+        if token=='(': depth+=1
+        if token==')':
+            depth-=1
+            if depth==0: return text[start:start+m.end()]
+    raise ValueError("Incomplete stackup expression")
+board_text=Path("native/cm0.kicad_pcb").read_text()
+start=board_text.find("(stackup")
+heights={}
+if start>=0:
+    block=sexpr_at(board_text,start)
+    layer_depth=0
+    names_to_ids={board.GetLayerName(z):z for z in layers.values()}
+    for match in re.finditer(r'\(layer\s+"([^"]+)"',block):
+        record=sexpr_at(block,match.start())
+        depth=sum(float(v) for v in re.findall(r'\(thickness\s+([\d.Ee+-]+)',record))
+        name=match[1]
+        if name in names_to_ids: heights[names_to_ids[name]]=layer_depth+depth/2
+        layer_depth+=depth
+# Independently infer the through-via length KiCad actually added on simple nets.
+from statistics import median
+barrel_samples=[]
+for name,length in readings.items():
+    selection=[t for t in board.GetTracks() if t.GetNetname()==nets[name]]
+    wires=[t for t in selection if not isinstance(t,pcb.PCB_VIA)]
+    vias=[t for t in selection if isinstance(t,pcb.PCB_VIA)]
+    if vias and all(v.TopLayer()==pcb.F_Cu and v.BottomLayer()==pcb.B_Cu for v in vias):
+        barrel_samples.append((length-sum(t.GetLength() for t in wires)/1e6)/len(vias))
+print("NATIVE_KICAD_VIA_SAMPLES",sorted(round(s,5) for s in barrel_samples))
+if len(heights)==len(layers):
+    span=abs(heights[pcb.B_Cu]-heights[pcb.F_Cu])
+else:
+    span=median(barrel_samples)
+print("NATIVE_LAYER_HEIGHTS",{l:heights.get(z) for l,z in layers.items()},"THROUGH",span)
+
 paths={p["connectionName"]:p for b in srj["buses"] for p in b.get("lengthMatchingPaths",[])}
 origin=board.GetBoardEdgesBoundingBox().Centre()
 def named_clock_path(native,ports,mode):
@@ -55,7 +92,7 @@ def named_clock_path(native,ports,mode):
         point=via.GetPosition()
         for z1,z2 in combinations(via.GetLayerSet().CuStack(),2):
             a=(point.x,point.y,z1);b=(point.x,point.y,z2)
-            dz=stack.GetLayerDistance(z1,z2)/1e6 if mode=="used" else span
+            dz=abs(heights[z1]-heights[z2]) if mode=="used" and len(heights)==len(layers) else span
             g[a][b]=dz;g[b][a]=dz
     ends=[(origin.x+round(p["x"]*1e6),origin.y-round(p["y"]*1e6),layers[p["layer"]]) for p in [ports["from"],ports["to"]]]
     result=distance(g,*ends)
