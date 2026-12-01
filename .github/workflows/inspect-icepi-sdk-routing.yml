@@ -1,21 +1,40 @@
-name: Pause the previous iCE Pi routing experiments
+name: Render the saved full-board iCE Pi PCB
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
-permissions: {}
+    paths: ['scripts/render-saved-icepi-pcbs.ts', 'scripts/read-saved-icepi-copper.py', '.github/workflows/inspect-icepi-sdk-routing.yml']
+permissions: {contents: write, actions: read}
 jobs:
-  pause:
+  render:
     runs-on: ubuntu-latest
-    permissions: {actions: write}
+    timeout-minutes: 10
     steps:
-      - name: Stop the previous routing runs on this benchmark branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: 1.4.2}
+      - uses: actions/download-artifact@v4
+        with: {name: cold-route-with-wire-clearance-peripherals-first, run-id: 46665135403, github-token: '${{ github.token }}', path: direct}
+      - uses: actions/download-artifact@v4
+        with: {name: cold-sdk-plane-boundaries-source-plane-and-signal-layers, run-id: 46689116960, github-token: '${{ github.token }}', path: latest-direct}
+      - uses: actions/download-artifact@v4
+        with: {name: cold-whole-board-memory-and-io-cpu-supply, run-id: 46646497447, github-token: '${{ github.token }}', path: placement}
+      - uses: actions/download-artifact@v4
+        with: {name: ordinary-local-repair-accessible-memory, run-id: 46699652772, github-token: '${{ github.token }}', path: generated}
+      - uses: actions/download-artifact@v4
+        with: {name: connected-physical-islands-planes, run-id: 46703084718, github-token: '${{ github.token }}', path: measured}
+      - name: Draw the saved copper
         run: |
-          for id in 46704874468 46704183638 46698674123 46696784616 46689116960 46686248394 46683092129 46678349699 46671534297; do
-            state=$(gh api "repos/$REPO/actions/runs/$id" --jq .status)
-            if [ "$state" != completed ]; then
-              gh api --method POST "repos/$REPO/actions/runs/$id/force-cancel" --silent || gh run cancel "$id" -R "$REPO"
-            fi
-          done
+          echo '{"private":true,"type":"module","dependencies":{"circuit-to-svg":"0.0.473"}}' > package.json
+          bun install
+          python3 scripts/read-saved-icepi-copper.py
+          bun scripts/render-saved-icepi-pcbs.ts
+      - uses: actions/upload-artifact@v4
+        with: {name: icepi-cm0-status-svg, path: snapshots/icepi-cm0-status/*.svg}
+      - name: Publish the SVGs at a permanent revision
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- snapshots/icepi-cm0-status/*.svg
+          git commit -m 'Show saved full-board iCE Pi routing snapshots'
+          git push origin "HEAD:refs/heads/snapshots/icepi-cm0-$GITHUB_RUN_ID"
+          echo "STATUS_SVG_COMMIT $(git rev-parse HEAD)"
