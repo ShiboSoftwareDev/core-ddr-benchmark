@@ -1,4 +1,4 @@
-name: Inspect generated DDR copper and the three ordinary power endpoints
+name: Route iCE/Pi BGA power pins with the SDK plane fanout and check physical DDR lengths
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -33,3 +33,49 @@ jobs:
         with:
           name: native-ddr-audit
           path: native
+  route:
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [ddr-first, plane-first]
+    env:
+      ICEPI_PHASE_ORDER: ${{ matrix.order }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: latest-tested-router
+          run-id: 46606102674
+          github-token: ${{ github.token }}
+          path: packages
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3305", react: "19.1.0" },
+            overrides: {
+              "@tscircuit/core": "https://pkg.pr.new/tscircuit/core/@tscircuit/core@5a63088",
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fresh-full-board-${{ matrix.order }}
+          path: routing-results

@@ -134,8 +134,15 @@ for name, path in ports.items():
     native = net_names[name]
     pads = [pad for fp in board.GetFootprints() for pad in fp.Pads() if pad.GetNetname() == native]
     assert len(pads) >= 2
-    connected_ids = {pad.m_Uuid.AsString() for pad in connected.GetConnectedItems(pads[0], [pcb.PCB_PAD_T, pcb.PCB_TRACE_T, pcb.PCB_VIA_T, pcb.PCB_ARC_T, pcb.PCB_ZONE_T]) if pad.Type() == pcb.PCB_PAD_T}
-    connected_ids.add(pads[0].m_Uuid.AsString())
+    connected_ids = set()
+    pending = [pads[0]]
+    while pending:
+        item = pending.pop()
+        item_id = item.m_Uuid.AsString()
+        if item_id in connected_ids: continue
+        connected_ids.add(item_id)
+        pending.extend(connected.GetConnectedTracks(item))
+        pending.extend(connected.GetConnectedPads(item))
     if any(pad.m_Uuid.AsString() not in connected_ids for pad in pads):
         open_nets.append(native)
     endpoints = []
