@@ -22,3 +22,11 @@ s=p.read_text().replace("  const components = new Map(", """  for (const port of
   }
   const components = new Map(""")
 p.write_text(s)
+
+p=Path("lib/copper-pour-connectivity/create-copper-polygon-contact-tester.ts")
+s=p.read_text().replace("  type Segment,", "  Segment,")
+s=s.replace("        if (edge.distanceTo(candidate.shape)[0] <= tolerance) return true", """        const other = candidate.shape
+        const a = edge instanceof Segment && edge.start.equalTo(edge.end) ? edge.start : edge
+        const b = other instanceof Segment && other.start.equalTo(other.end) ? other.start : other
+        if (a.distanceTo(b)[0] <= tolerance) return true""")
+p.write_text(s)

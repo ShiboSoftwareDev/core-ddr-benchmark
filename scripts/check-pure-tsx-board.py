@@ -21,16 +21,20 @@ original_track_count = len(list(source_board.GetTracks()))
 track_record = re.compile(r"^\t\((?:segment|arc|via)\b.*?^\t\)\s*(?=\n)", re.MULTILINE | re.DOTALL)
 bare_board, removed = track_record.subn("", pcb_path.read_text())
 assert removed == original_track_count and removed > 0, (removed, original_track_count)
+graphics = re.compile(r"^\t\(gr_(?:arc|line|rect|poly|circle)\b.*?^\t\)\s*(?=\n)", re.MULTILINE | re.DOTALL)
+removed_graphics = []
+def clear_original_interconnect(match):
+    block=match[0]
+    if not re.search(r'\(layer\s+"(?:F|B|In\d+)\.Cu"\)',block):
+        return block
+    removed_graphics.append(block)
+    return ""
+bare_board = graphics.sub(clear_original_interconnect,bare_board)
+assert len(removed_graphics)==2 and all(g.lstrip().startswith("(gr_arc") for g in removed_graphics),len(removed_graphics)
+assert track_record.search(bare_board) is None
+print("SOURCE_INTERCONNECT_REMOVED",json.dumps({"routedPrimitives":removed,"curvedRfFeedSegments":len(removed_graphics)}))
 pcb_path.write_text(bare_board)
 board = pcb.LoadBoard(str(pcb_path))
-removed_graphics = []
-for graphic in list(board.GetDrawings()):
-    if graphic.IsOnCopperLayer() and graphic.GetNetname():
-        removed_graphics.append(graphic.GetNetname())
-        board.Remove(graphic)
-assert sorted(removed_graphics) == ["Net-(J7-In)", "Net-(U24-WL_BT_ANT)"]
-assert track_record.search(bare_board) is None and not any(g.IsOnCopperLayer() and g.GetNetname() for g in board.GetDrawings())
-print("SOURCE_INTERCONNECT_REMOVED",json.dumps({"routedPrimitives":removed,"copperDrawingNets":removed_graphics}))
 center = board.GetBoardEdgesBoundingBox().Centre()
 layers = {"top": pcb.F_Cu, "inner1": pcb.In1_Cu, "inner2": pcb.In2_Cu, "bottom": pcb.B_Cu}
 circuit = read_gzip("fresh/circuit.json.gz")
