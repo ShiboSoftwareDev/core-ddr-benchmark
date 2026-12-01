@@ -1,4 +1,4 @@
-name: Measure DDR skew with the unmodified KiCad project's via-height setting
+name: Cold-route the board with both ordinary and inferred crossings checked
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,40 +6,156 @@ permissions:
   contents: read
   actions: read
 jobs:
-  measure:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: 00d1c1497e3513ce8e51d52779985dc9e4e70859, persist-credentials: false }
+      - name: Load copper crossing and clearance checks
+        run: |
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/ShiboSoftwareDev/core-ddr-benchmark/0d580900b370e95aa75eb81eec03717a00d04fd5/scripts/check-ordinary-crossings-at-gaps.py -o scripts/check-ordinary-crossings-at-gaps.py
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/ShiboSoftwareDev/core-ddr-benchmark/0d580900b370e95aa75eb81eec03717a00d04fd5/scripts/score-exact-board-copper.py -o scripts/score-exact-board-copper.py
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/bus-lanes-solver
+          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
+          path: bus-solver
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Apply the named-path integration to current main
+        working-directory: autorouter
+        run: git apply --check ../scripts/icepi-router-integration.patch && git apply ../scripts/icepi-router-integration.patch
+      - name: Build the terminal-matched candidate solver
+        run: |
+          cp scripts/select-length-matched-routes.ts bus-solver/lib/routed-bus-lengths/
+          python scripts/install-fresh-matched-bus.py
+          cd bus-solver
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun test tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
+          bun run build
+          mkdir -p ../packages
+          npm pack --pack-destination ../packages --silent
+      - name: Build the autorouter with the tested solver
+        working-directory: autorouter
+        run: |
+          git apply ../scripts/icepi-actual-drill-center.patch
+          GAP_MODE=learned python3 ../scripts/check-ordinary-crossings-at-gaps.py
+          python3 ../scripts/score-exact-board-copper.py
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
+          const manifest = JSON.parse(readFileSync("package.json", "utf8"))
+          const tarball = readdirSync("../packages").find((name) => name.startsWith("tscircuit-bus-lanes-solver-"))
+          manifest.devDependencies["@tscircuit/bus-lanes-solver"] = "file:../packages/" + tarball
+          writeFileSync("package.json", JSON.stringify(manifest))
+          JS
+          bun install
+          bun test tests/repro/pipeline9-explicit-width-terminal-pairs.test.ts tests/solvers/explicit-width-path-cycle.test.ts tests/solvers/partial-path-bus-width.test.ts tests/features/pipeline9-joint-drc-repair-stages.test.ts tests/features/pipeline9-repair-result-selection.test.ts
+          bun run build
+          mkdir -p ../latest
+          npm pack --pack-destination ../latest --silent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: router-with-ordinary-gap-clearance
+          path: latest/*.tgz
+  cold:
+    needs: build
     strategy:
       fail-fast: false
-      matrix: {board: [generated,original]}
+      matrix:
+        order: [peripherals-first]
+    env:
+      MEMORY_SUPPLIES: cpu-supply
+      ICEPI_IO_ORDER: ${{ matrix.order }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 185
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 00d1c1497e3513ce8e51d52779985dc9e4e70859
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: router-with-ordinary-gap-clearance
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-completed-timing-and-ownership
+          run-id: 46653731680
+          github-token: ${{ github.token }}
+          path: core-package
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 170m bun scripts/inspect-icepi-sdk-routing.tsx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cold-route-with-ordinary-gap-clearance-${{ matrix.order }}
+          path: routing-results
+  check-wireless:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
         with:
-          name: cold-protected-memory-io-peripherals-first
-          run-id: 46653731680
+          name: cold-route-with-region-clearance-peripherals-first
+          run-id: 46668180656
           github-token: ${{ github.token }}
           path: fresh
-      - if: matrix.board == 'generated'
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: negotiated-open-pads-kicad-negotiated
-          run-id: 46670837261
+          name: shared-crossing-geometry-wireless-learned
+          run-id: 46675423329
           github-token: ${{ github.token }}
-          path: native
+          path: calculated
       - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
+          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
           mkdir -p native
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          if [ "${{ matrix.board }}" = original ]; then curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb; fi
-          python3 scripts/prepare-produced-copper.py
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+          mkdir -p result
+          cp calculated/generated-processor.json.gz result/generated-processor.json.gz
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in Path("fresh").glob("phase-*-input.json.gz"):
+              if int(p.name.split("-")[1])>11: p.unlink()
+          PY
+          python3 scripts/merge-normal-router-phase-for-kicad.py
+          /usr/bin/python3 scripts/check-pure-tsx-board.py
           /usr/bin/python3 scripts/measure-native-project-ddr.py
+          /usr/bin/python3 scripts/describe-actual-clearances.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: project-height-aware-ddr-${{ matrix.board }}
-          path: |
-            native/project-timing.json
-            native/project-readings.json
+          name: independent-wireless-gap-clearance
+          path: native
