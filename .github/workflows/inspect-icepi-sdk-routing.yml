@@ -1,4 +1,4 @@
-name: Route the remaining copper islands and compare incremental whole-board autorouting
+name: Route DDR on the original surface signal layers and preserve the remaining non-ground BGA exits
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,49 +6,70 @@ permissions:
   contents: read
   actions: read
 jobs:
-  ground:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        geometry: [early-power, all-plane-pads]
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: native-board-with-correct-ddr-rerouted-timing
-          run-id: 46693443355
-          github-token: ${{ github.token }}
-          path: native
-      - uses: actions/download-artifact@v4
-        with:
-          name: cold-whole-board-memory-and-io-cpu-supply
-          run-id: 46646497447
+          name: cold-sdk-plane-boundaries-source-plane-and-signal-layers
+          run-id: 46689116960
           github-token: ${{ github.token }}
           path: fresh
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=4 install --no-install-recommends -y kicad python3-shapely python3-scipy
-          rm -f native/cm0.kicad_dru
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          /usr/bin/python3 -u scripts/route-to-unconnected-ground-regions.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: native-board-with-routed-ground-and-passing-ddr
-          path: native
+          name: router-with-ordinary-gap-clearance
+          run-id: 46678349699
+          github-token: ${{ github.token }}
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: routed-ddr-after-copper-contacts-nominal-contact
+          run-id: 46681425750
+          github-token: ${{ github.token }}
+          path: height
+      - run: |
+          node -e 'const fs=require("fs");const f=fs.readdirSync("packages").find(n=>n.startsWith("tscircuit-capacity-autorouter-"));fs.writeFileSync("package.json",JSON.stringify({private:true,type:"module",dependencies:{"@tscircuit/capacity-autorouter":"file:./packages/"+f}}))'
+          bun install
+      - run: timeout 25m bun scripts/collect-outer-layer-copper-before-tuning.ts
+        env:
+          COPPER: ${{ matrix.geometry }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: two-signal-layer-ddr-${{ matrix.geometry }}
+          path: profile
 
-  other-provider:
+  fit:
+    needs: geometry
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        schedule: [early-power, all-plane-pads, keep-signal-access]
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '25'}
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: native-board-with-correct-ddr-rerouted-timing
-          run-id: 46693443355
-          github-token: ${{ github.token }}
-          path: measured
+          repository: tscircuit/bus-lanes-solver
+          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
+          path: bus-solver
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: 1.4.2}
+      - uses: actions/download-artifact@v4
+        if: matrix.schedule != 'keep-signal-access'
+        with: {name: 'two-signal-layer-ddr-${{ matrix.schedule }}', path: profile}
       - uses: actions/download-artifact@v4
         with:
           name: routed-ddr-after-copper-contacts-nominal-contact
@@ -56,36 +77,54 @@ jobs:
           github-token: ${{ github.token }}
           path: height
       - uses: actions/download-artifact@v4
+        if: matrix.schedule == 'keep-signal-access'
+        with:
+          name: stable-pad-access-with-ddr-all
+          run-id: 46694603611
+          github-token: ${{ github.token }}
+          path: landings
+      - uses: actions/download-artifact@v4
+        if: matrix.schedule == 'keep-signal-access'
+        with:
+          name: locally-repaired-ddr-signals
+          run-id: 46691117040
+          github-token: ${{ github.token }}
+          path: firstfit
+      - uses: actions/download-artifact@v4
+        if: matrix.schedule == 'keep-signal-access'
+        with:
+          name: negotiated-bga-access-with-ddr-signals
+          run-id: 46692528383
+          github-token: ${{ github.token }}
+          path: secondfit
+      - uses: actions/download-artifact@v4
         with:
           name: cold-protected-memory-io-peripherals-first
           run-id: 46653731680
           github-token: ${{ github.token }}
           path: fresh
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
-      - run: bun scripts/check-kicad-connected-layers.ts
       - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
-          mkdir -p control native
-          cp measured/cm0.kicad_pcb control/
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o control/cm0.kicad_pro
-          cp control/cm0.kicad_pro native/
-          /usr/bin/python3 scripts/export-partially-routed-complete-board.py
-          curl -fsSL --retry 4 https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-2.6.0.jar -o freerouting.jar
-          echo 'a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729  freerouting.jar' | sha256sum -c
-      - name: Continue from 204 connected nets with the 50 timed memory signals protected
-        run: |
-          java -Xmx5g -Djava.awt.headless=true -jar freerouting.jar -de control/cm0.dsn+control/cm0.kicad_pcb+control/cm0.kicad_pro -do control/cm0.ses --gui.enabled=false --api_server.enabled=false --usage_and_diagnostic_data.disable_analytics=true --router.max_threads=2 --router.autorouter.max_passes=12 --router.optimizer.enabled=false
-      - run: |
-          /usr/bin/python3 scripts/measure-incrementally-routed-board.py
-          cp height/input.json.gz fresh/phase-1-input.json.gz
-          /usr/bin/python3 scripts/measure-native-project-ddr.py
+          python3 scripts/include-stackup-in-route-length.py
+          python3 scripts/fit-physical-contact-windows.py
+      - working-directory: bus-solver
+        run: bun install --frozen-lockfile
+      - run: timeout 75m bun scripts/match-ddr-in-the-generated-escape-corridor.ts
+        env:
+          COPPER: ${{ matrix.schedule }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: incremental-provider-on-physical-204-net-board
-          path: |
-            native
-            control/cm0.ses
-            control/cm0.dsn
+          name: layer-constrained-and-pad-access-ddr-${{ matrix.schedule }}
+          path: fit-result
+      - if: always()
+        run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
+          mkdir -p native
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+          /usr/bin/python3 scripts/check-pure-tsx-board.py
+          /usr/bin/python3 scripts/measure-native-project-ddr.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'native-current-fitted-ddr-${{ matrix.schedule }}', path: native}
