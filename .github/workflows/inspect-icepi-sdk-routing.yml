@@ -1,4 +1,4 @@
-name: Reduce the preloaded-via failure to its original nearby physical copper
+name: Route the DDR supply ahead of its bus and test the ordinary interfaces by terminal
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,41 +6,96 @@ permissions:
   contents: read
   actions: read
 jobs:
-  repair:
+  supplies:
     strategy:
       fail-fast: false
       matrix:
-        input: [original, joined]
+        order: [controller-supply, ddr-supply]
+    env:
+      ICEPI_PHASE_ORDER: ${{ matrix.order }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/checkout@v4
         with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
-          path: autorouter
           persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
       - uses: actions/download-artifact@v4
         with:
-          name: strict-ddr-via-boundary
-          run-id: 46615250283
+          name: latest-tested-router
+          run-id: 46616321426
           github-token: ${{ github.token }}
-          path: joint
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - run: cp scripts/reduce-icepi-saved-via.ts autorouter/scripts/
-      - working-directory: autorouter
-        run: bun install --frozen-lockfile
-      - if: matrix.input == 'joined'
-        working-directory: autorouter
-        run: git apply ../scripts/icepi-preload-via.patch
-      - working-directory: autorouter
-        run: bun scripts/replay-icepi-joint-repair.ts
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-plane-fanout
+          run-id: 46610129023
+          github-token: ${{ github.token }}
+          path: core-package
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3305", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 65m bun scripts/inspect-icepi-sdk-routing.tsx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: reduced-saved-via-${{ matrix.input }}
-          path: results/
-          if-no-files-found: ignore
+          name: fresh-dedicated-${{ matrix.order }}
+          path: routing-results
+  interfaces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: latest-tested-router
+          run-id: 46616321426
+          github-token: ${{ github.token }}
+          path: packages
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3305", react: "19.1.0" },
+            overrides: {
+              "@tscircuit/core": "https://pkg.pr.new/tscircuit/core/@tscircuit/core@443ad12",
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - run: cp scripts/icepi-ordinary-interfaces.tsx circuits/icepi-sbc.tsx
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 105m bun scripts/inspect-icepi-sdk-routing.tsx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fresh-interface-groups
+          path: routing-results

@@ -14,7 +14,7 @@ const drops = packages.map(part => {
   const prefix = `.${part.name} > .`
   return {
     name: part.name,
-    traces: nets.filter(net => hasPlane.has(net.selectorName)).flatMap(net =>
+    traces: nets.filter(net => hasPlane.has(net.selectorName) && net.name !== "GND").flatMap(net =>
       net.pins.filter(pin => {
         if (!pin.startsWith(prefix)) return false
         const pad = part.pads.find(pad => pad.pin === pin.slice(prefix.length))
@@ -29,19 +29,18 @@ const drops = packages.map(part => {
   }
 }).filter(part => part.traces.length)
 export const planeDropPins = new Set(drops.flatMap(part => part.traces.map(trace => trace.from)))
-const planeFirst = process.env.ICEPI_PHASE_ORDER === "plane-first"
-export const ddrPhaseIndex = planeFirst ? drops.length : 0
-console.log("PLANE_GROUPS", drops.map(part => [part.name, part.traces.length]), "DDR_INDEX", ddrPhaseIndex)
+const supply = nets.find(net=>net.name === "+1V5")!
+const controllerOnly = process.env.ICEPI_PHASE_ORDER === "controller-supply"
+const early = drops.map(part=>({...part,traces:part.traces.filter(trace=>trace.to==="net."+supply.selectorName && (part.name==="U1" || !controllerOnly))})).filter(p=>p.traces.length)
+const earlyTraces=new Set(early.flatMap(p=>p.traces))
+const later = drops.map(part=>({...part,traces:part.traces.filter(t=>!earlyTraces.has(t))})).filter(p=>p.traces.length)
+export const ddrPhaseIndex=early.length
+const phases=[...early.map((p,i)=>({...p,index:i,label:"DDR supply"})),...later.map((p,i)=>({...p,index:early.length+1+i,label:"supply fanout"}))]
+console.log("DECLARED_SUPPLIES",phases.map(p=>[p.name,p.label,p.traces.length,p.index]))
 export function IcePiPowerFanout() {
-  return <>{drops.map((part, index) => {
-    const phaseIndex = planeFirst ? index : index + 1
-    return <Fragment key={part.name}>
-      <autoroutingphase name={`${part.name} power fanout`} phaseIndex={phaseIndex}
-        autorouter="fanout" fanoutPourNetMap={planeNets}
-        connections={part.traces.map(trace => trace.name)} />
-      {part.traces.map(trace =>
-        <trace key={trace.from} {...trace} routingPhaseIndex={phaseIndex} />
-      )}
-    </Fragment>
-  })}</>
+  return <>{phases.map(part => <Fragment key={part.name+part.index}>
+    <autoroutingphase name={`${part.name} ${part.label}`} phaseIndex={part.index} autorouter="fanout"
+      fanoutPourNetMap={planeNets} connections={part.traces.map(trace => trace.name)} />
+    {part.traces.map(trace => <trace key={trace.from} {...trace} routingPhaseIndex={part.index} />)}
+  </Fragment>)}</>
 }
