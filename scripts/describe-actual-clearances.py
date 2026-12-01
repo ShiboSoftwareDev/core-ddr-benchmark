@@ -7,6 +7,7 @@ items={obj.m_Uuid.AsString():obj for obj in [*b.GetTracks(),*(p for fp in b.GetF
 def xy(v):
  return (round(pcb.ToMM(v.x-center.x),6),round(pcb.ToMM(center.y-v.y),6))
 traces=json.loads(gzip.decompress(Path("fresh/phase-1-output.json.gz").read_bytes()))["traces"]
+padRef={pad.m_Uuid.AsString():fp.GetReference() for fp in b.GetFootprints() for pad in fp.Pads()}
 for err in json.loads(Path("native/drc.json").read_text())["violations"][:12]:
     record=[]
     for item in err["items"]:
@@ -16,7 +17,7 @@ for err in json.loads(Path("native/drc.json").read_text())["violations"][:12]:
         desc={"t":obj.GetClass(),"net":obj.GetNetname(),"p":pos}
         if obj.GetClass()=="PCB_TRACK":desc.update(a=xy(obj.GetStart()),b=xy(obj.GetEnd()),w=pcb.ToMM(obj.GetWidth()))
         if obj.GetClass()=="PCB_VIA":desc.update(d=pcb.ToMM(obj.GetWidth()))
-        if obj.GetClass()=="PAD":desc.update(ref=obj.GetParent().GetReference(),pin=obj.GetNumber(),w=pcb.ToMM(obj.GetSize().x),h=pcb.ToMM(obj.GetSize().y))
+        if obj.GetClass()=="PAD":desc.update(ref=padRef[item['uuid']],pin=obj.GetNumber(),w=pcb.ToMM(obj.GetSize().x),h=pcb.ToMM(obj.GetSize().y))
         desc["r"]=[]
         for t in traces:
             for i,p in enumerate(t["route"]):
