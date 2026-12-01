@@ -1,4 +1,4 @@
-name: Trace detailed copper changes and check the geometry of failed local routes
+name: Place both supply fields around a single independent DDR plan and match from that plan
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,81 +6,93 @@ permissions:
   contents: read
   actions: read
 jobs:
-  processor:
+  routing:
     runs-on: ubuntu-latest
-    timeout-minutes: 58
+    timeout-minutes: 85
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {mode: main, ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c}
-          - {mode: repaired, ref: 3baad8641d20cce0b0b2fe9130509978eac754f1}
+        ranking: [contacts, beam]
     env:
-      MODE: ${{ matrix.mode }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: ${{ matrix.ref }}
-          path: autorouter
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.2 }
-      - uses: actions/download-artifact@v4
-        with:
-          name: first-native-routing-loop-${{ matrix.mode }}
-          run-id: 46645135730
-          github-token: ${{ github.token }}
-          path: fresh
-      - working-directory: autorouter
-        run: |
-          bun install --frozen-lockfile
-          if [ "$MODE" = repaired ]; then git apply ../scripts/icepi-preload-via.patch; fi
-          cp ../scripts/inspect-actual-joint-candidates.ts scripts/
-          if [ "$MODE" = repaired ]; then python3 ../scripts/keep-saved-copper-identity.py; fi
-          python3 ../scripts/repair-layer-move-reversal.py
-          python3 ../scripts/attribute-exact-copper-candidates.py
-          timeout 50m bun scripts/inspect-actual-joint-candidates.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: terminal-layer-move-repair-${{ matrix.mode }}
-          path: calculated
-          if-no-files-found: ignore
-  stitch:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+      RANKING: ${{ matrix.ranking }}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/tscircuit-autorouter
-          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
-          path: autorouter
+          repository: tscircuit/fanout-solver
+          ref: b4b54bc67ae2b1fc2bdb33ab67d133bbdfd9f575
+          path: fanout
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/bus-lanes-solver
+          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
+          path: bus-solver
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: cold-integrated-remaining-schedule-storage-before-supply
-          run-id: 46651082277
+          name: fresh-dedicated-ddr-supply
+          run-id: 46622052070
           github-token: ${{ github.token }}
           path: fresh
-      - working-directory: autorouter
-        run: |
-          bun install --frozen-lockfile
-          cp ../scripts/trace-actual-stitched-section.ts scripts/
-          cp ../scripts/log-materialized-preloads.ts lib/autorouter-pipelines/AutoroutingPipeline9_PreloadedTraceGraph/materializeHypergraphPreloadedTraceSections.ts
-          python3 ../scripts/start-stitch-on-terminal-layer.py
-          python3 ../scripts/inspect-repair-stitch-boundaries.py
-          bun scripts/trace-actual-stitched-section.ts
-          bun test tests/stitch-solver tests/bugs/bugreport44-0ec411-source-net-0-stitch.test.ts tests/bugs/bugreport46-ac4337-source-net-23-stitch-repro.test.ts
+      - uses: actions/download-artifact@v4
+        with:
+          name: bus-repair-finite-search
+          run-id: 46622271770
+          github-token: ${{ github.token }}
+          path: matched
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-matcher-controller-supply
+          run-id: 46636077651
+          github-token: ${{ github.token }}
+          path: capture
+      - working-directory: fanout
+        run: bun install --frozen-lockfile
+      - working-directory: bus-solver
+        run: bun install --frozen-lockfile
+      - run: bun scripts/plan-both-supply-fields.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plated-both-supply-input-${{ matrix.ranking }}
+          path: plane-options
+      - run: timeout 71m bun scripts/fit-both-supply-fields.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-stitch-through-all-solved-fragments
-          path: calculated
-          if-no-files-found: ignore
+          name: plated-both-supply-output-${{ matrix.ranking }}
+          path: measured
+  cold-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        schedule: [processor-first,peripherals-first]
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with:
+          name: cold-protected-memory-io-${{ matrix.schedule }}
+          run-id: 46653731680
+          github-token: ${{ github.token }}
+          path: fresh
+      - run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
+          mkdir -p native
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+          python3 scripts/prepare-produced-copper.py
+          /usr/bin/python3 scripts/check-source-copper-graphics.py
+          /usr/bin/python3 scripts/check-pure-tsx-board.py
+          /usr/bin/python3 scripts/compare-icepi-native-lengths.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: no-existing-interconnect-copper-${{ matrix.schedule }}
+          path: native

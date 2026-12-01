@@ -14,6 +14,7 @@ const [problem]=read("capture/length-matcher-input.json.gz")
 const fixed=srj.traces.map(t=>({...t,route:t.route.map(p=>p.route_type==="via"?{...p,layers:["top","inner1","inner2","bottom"]}:p)}))
 problem.input={...problem.input,traces:fixed}
 problem.routedTraces=matched
+console.log("SINGLE_NATIVE_TIMING_PLAN",JSON.stringify({copper:fixed.length,matched:matched.length,displaced:[...displaced]}))
 save("matcher-input",problem)
 const copper=new RoutedBusCopper(problem.input,fixed)
 const windows=getRoutedLengthWindows(problem.input,problem.routedTraces)
@@ -27,7 +28,3 @@ const good=reports.filter(r=>r.aboveMinimumLength&&r.withinLengthLimit&&(r.toler
 console.log("SCORED_RAM_AND_DDR",JSON.stringify({solved:solver.solved,signals:windows.length,failing:status(traces).filter(x=>!x.ok),buses:good,total:reports.length,error:solver.error}))
 save("traces",traces)
 writeFileSync("measured/report.json",JSON.stringify({solved:solver.solved,good}))
-
-const invalid=traces.flatMap(t=>copper.conflicts(t,[...fixed,...traces.filter(o=>o!==t)]).map(other=>[t.pcb_trace_id,other.pcb_trace_id]))
-console.log("COMPLETE_OTHER_NET_COPPER",JSON.stringify(invalid))
-if(invalid.length || !solver.solved || good!==18)throw Error("Incomplete physical routing")

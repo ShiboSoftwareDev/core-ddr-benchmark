@@ -10,7 +10,9 @@ const read=p=>JSON.parse(gunzipSync(readFileSync(p)).toString())
 const save=(p,v)=>writeFileSync("plane-options/"+p+".json.gz",gzipSync(JSON.stringify(v)))
 mkdirSync("plane-options",{recursive:true})
 const ddr=read("fresh/phase-3-input.json.gz")
-const timing=read("matched/matched-traces.json.gz")
+const stack=Array.from({length:ddr.layerCount},(_,i)=>!i?"top":i===ddr.layerCount-1?"bottom":"inner"+i)
+const physical=t=>({...t,route:t.route.map(v=>v.route_type==="via"&&!ddr.allowBlindAndBuriedVias?{...v,layers:stack}:v)})
+const timing=read("matched/matched-traces.json.gz").map(physical)
 const copper = new RoutedBusCopper(ddr,[])
 import {getRoutedLengthWindows} from "../bus-solver/lib/routed-bus-lengths/get-routed-length-windows"
 const [baseProblem]=read("capture/length-matcher-input.json.gz")
@@ -28,7 +30,7 @@ for(const s of profiles)for (const bus of s.preparedBuses){
  const accept=p=>{
    const key=JSON.stringify([p.trace.route,p.planeEndpointTrace?.route])
    if(records.has(key))return false
-   const affected=timing.filter(t=>copper.hasConflict(t,[p.trace,...(p.planeEndpointTrace?[p.planeEndpointTrace]:[])]))
+   const affected=timing.filter(t=>copper.hasConflict(t,[p.trace,...(p.planeEndpointTrace?[p.planeEndpointTrace]:[])].map(physical)))
    records.set(key,{p,affected:affected.map(t=>t.connection_name)})
    return false
  }
@@ -42,7 +44,26 @@ for(const s of profiles)for (const bus of s.preparedBuses){
 }
 const available=domains.toSorted((a,b)=>Math.min(...b.candidates.map(c=>c.affected.length))-Math.min(...a.candidates.map(c=>c.affected.length))||a.candidates.length-b.candidates.length)
 const placed=[],displaced=new Set(),segmentIndexes=new WeakMap()
-for(const d of available){
+if(process.env.RANKING==="beam"){
+ let states=[{plans:[],hits:new Set(),length:0}]
+ for(const d of available){
+  const next=new Map()
+  for(const state of states){
+   const s=d.s
+   for(const c of d.candidates){
+    const hits=new Set([...state.hits,...c.affected]),key=[...hits].sort().join(",")
+    const candidateLength=state.length+c.p.length
+    if(next.has(key)&&next.get(key).length<=candidateLength)continue
+    if(!planIsClearOfPlans({plan:c.p,otherPlans:state.plans,srj:s.routingSrj,allowSameNetMerges:s.config.allowSameNetMerges,allowSameNetPlaneMerges:true,clearance:s.config.clearance,segmentIndexes}))continue
+    next.set(key,{plans:[...state.plans,c.p],hits,length:candidateLength})
+   }
+  }
+  states=[...next.values()].toSorted((a,b)=>a.hits.size-b.hits.size||a.length-b.length).slice(0,32)
+  if(!states.length)throw Error("No landing for "+d.id)
+ }
+ placed.push(...states[0].plans)
+ for(const id of states[0].hits)displaced.add(id)
+}else for(const d of available){
  const s=d.s
  const choices=d.candidates.filter(c=>planIsClearOfPlans({plan:c.p,otherPlans:placed,srj:s.routingSrj,
   allowSameNetMerges:s.config.allowSameNetMerges,allowSameNetPlaneMerges:true,clearance:s.config.clearance,segmentIndexes}))
@@ -63,6 +84,8 @@ console.log("VALIDATED_JOINT_FIELDS",JSON.stringify({planes:placed.length,displa
 const chosen=new Map(placed.flatMap(q=>[q.trace,q.planeEndpointTrace].filter(Boolean)).map(t=>[t.pcb_trace_id,t]))
 const combined={...ddr,traces:ddr.traces.map(t=>chosen.has(t.pcb_trace_id)?{...t,route:chosen.get(t.pcb_trace_id).route}:t)}
 if(placed.length!==29 || combined.traces.filter(t=>chosen.has(t.pcb_trace_id)).length!==placed.length)throw Error("Unexpected output identities")
+const compared=timing.filter(t=>copper.hasConflict(t,combined.traces.map(physical))).map(t=>t.connection_name)
+console.log("PREDICTED_VS_FINAL_PLATED_CONTACTS",JSON.stringify({predicted:[...displaced].sort(),actual:[...new Set(compared)].sort(),counts:{input:ddr.traces.length,candidates:chosen.size,combined:combined.traces.length}}))
 save("supply-and-ddr",combined)
 save("controller-matched",timing)
 save("displaced",[...displaced])
