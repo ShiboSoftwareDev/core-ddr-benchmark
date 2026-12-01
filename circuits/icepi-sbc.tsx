@@ -19,7 +19,7 @@ function getInterface(n) {
   ]) if (regex.test(n.name)) return group
   return "Control signals"
 }
-const order=process.env.ICEPI_IO_ORDER==="processor-first"
+const order=process.env.ICEPI_IO_ORDER==="bga-first"?["GPIO","SD and eMMC","Wireless","Control signals","HDMI","USB","Ethernet","Oscillators","Audio","Peripheral signals"]:process.env.ICEPI_IO_ORDER==="processor-first"
  ? ["SD and eMMC","HDMI","GPIO","Wireless","Control signals","USB","Ethernet","Oscillators","Audio","Peripheral signals"]
  : ["SD and eMMC","Peripheral signals","Oscillators","Audio","Ethernet","USB","Wireless","HDMI","GPIO","Control signals"]
 const phases=order.map(name=>({name,nets:signalNets.filter(n=>getInterface(n)===name)})).filter(p=>p.nets.length)

@@ -1,4 +1,4 @@
-name: Route local power connections to the actual filled copper islands of the TSX
+name: Route the complete TSX with occupied-via replanning and validate the ordinary phases
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,25 +6,17 @@ permissions:
   contents: read
   actions: read
 jobs:
-  remaining:
-    strategy:
-      fail-fast: false
-      matrix:
-        schedule: [processor-first,peripherals-first]
-        fill: [default,minimum-width]
-    env:
-      INITIAL: ${{ matrix.schedule }}
-      FILL: ${{ matrix.fill }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
+        with: { persist-credentials: false }
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/checks
-          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
-          path: checks
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -32,17 +24,120 @@ jobs:
           ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
           path: bus-solver
           persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Apply the named-path integration to current main
+        working-directory: autorouter
+        run: git apply --check ../scripts/icepi-router-integration.patch && git apply ../scripts/icepi-router-integration.patch
+      - name: Build the terminal-matched candidate solver
+        run: |
+          cp scripts/select-length-matched-routes.ts bus-solver/lib/routed-bus-lengths/
+          python scripts/install-fresh-matched-bus.py
+          cd bus-solver
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun test tests/routed-bus-length-window.test.ts tests/routed-bus-lengths.test.ts
+          bun run build
+          mkdir -p ../packages
+          npm pack --pack-destination ../packages --silent
+      - name: Build the autorouter with the tested solver
+        working-directory: autorouter
+        run: |
+          git apply ../scripts/icepi-actual-drill-center.patch
+          python3 ../scripts/replan-ports-with-real-copper.py
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync, writeFileSync } from "node:fs"
+          const manifest = JSON.parse(readFileSync("package.json", "utf8"))
+          const tarball = readdirSync("../packages").find((name) => name.startsWith("tscircuit-bus-lanes-solver-"))
+          manifest.devDependencies["@tscircuit/bus-lanes-solver"] = "file:../packages/" + tarball
+          writeFileSync("package.json", JSON.stringify(manifest))
+          JS
+          bun install
+          bun test tests/repro/pipeline9-explicit-width-terminal-pairs.test.ts tests/solvers/explicit-width-path-cycle.test.ts tests/solvers/partial-path-bus-width.test.ts tests/features/pipeline9-joint-drc-repair-stages.test.ts tests/features/pipeline9-repair-result-selection.test.ts
+          bun run build
+          mkdir -p ../latest
+          npm pack --pack-destination ../latest --silent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: router-with-real-copper-port-clearance
+          path: latest/*.tgz
+  cold:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [peripherals-first, bga-first]
+    env:
+      MEMORY_SUPPLIES: cpu-supply
+      ICEPI_IO_ORDER: ${{ matrix.order }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 185
+    steps:
       - uses: actions/checkout@v4
         with:
-          repository: tscircuit/copper-pour-solver
-          ref: c019580a2d104fd0087625c4b23114e51cae3453
-          path: pours
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: router-with-real-copper-port-clearance
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: core-completed-timing-and-ownership
+          run-id: 46653731680
+          github-token: ${{ github.token }}
+          path: core-package
+      - name: Install the SDK with the integration build
+        run: |
+          node --input-type=module <<'JS'
+          import { readdirSync, writeFileSync } from "node:fs"
+          const tarball = readdirSync("packages").find((name) => name.startsWith("tscircuit-capacity-autorouter-"))
+          if (!tarball) throw new Error("Missing autorouter tarball")
+          writeFileSync("package.json", JSON.stringify({
+            name: "icepi-cold-sdk-integration", private: true, type: "module",
+            dependencies: { tscircuit: "0.0.3306", react: "19.1.0", "@tscircuit/math-utils": "0.0.39" },
+            overrides: {
+              "@tscircuit/core": "file:./core-package/" + readdirSync("core-package").find(name => name.startsWith("tscircuit-core-")),
+              "@tscircuit/capacity-autorouter": "file:./packages/" + tarball,
+            },
+          }))
+          JS
+          bun install
+          sha256sum packages/*.tgz
+      - name: Render the full production TSX from empty copper
+        run: timeout --kill-after=30s 170m bun scripts/inspect-icepi-sdk-routing.tsx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cold-route-with-wire-clearance-${{ matrix.order }}
+          path: routing-results
+
+  clearance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        comparison: [default,exact]
+    env:
+      CHECK: ${{ matrix.comparison }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/tscircuit-autorouter
+          ref: 98db01586b9f3b8912ddf82ea6c0a0481809f95c
+          path: autorouter
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
-          name: cold-protected-memory-io-${{ matrix.schedule }}
+          name: cold-protected-memory-io-peripherals-first
           run-id: 46653731680
           github-token: ${{ github.token }}
           path: fresh
@@ -52,76 +147,17 @@ jobs:
           run-id: 46654111675
           github-token: ${{ github.token }}
           path: prepared
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
-          mkdir -p native
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          echo '[]' > fresh/physical-graphics.json
-          /usr/bin/python3 - <<'PY'
-          import pcbnew as p, collections
-          b=p.LoadBoard("native/cm0.kicad_pcb")
-          print("SOURCE_POUR_FILLS",collections.Counter((z.GetPadConnection(),p.ToMM(z.GetThermalReliefGap()),p.ToMM(z.GetThermalReliefSpokeWidth()),p.ToMM(z.GetMinThickness())) for z in b.Zones() if not z.GetIsRuleArea()))
-          PY
-      - uses: actions/download-artifact@v4
-        with:
-          name: cold-whole-board-memory-and-io-cpu-supply
-          run-id: 46646497447
-          github-token: ${{ github.token }}
-          path: source-ids
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - uses: actions/download-artifact@v4
-        with:
-          name: auto-dogbone-handoff-routing-${{ matrix.schedule }}
-          run-id: 46661155112
-          github-token: ${{ github.token }}
-          path: previous
-      - working-directory: pours
+      - working-directory: autorouter
         run: |
           bun install --frozen-lockfile
-          python3 ../scripts/apply-declared-pour-width.py
-      - working-directory: checks
-        run: |
-          bun install --frozen-lockfile
-          python3 ../scripts/expose-existing-copper-roots.py
-          mkdir -p scripts
-          cp ../scripts/refill-from-produced-copper.ts scripts/
-          bun scripts/refill-from-produced-copper.ts
-          cp ../scripts/prepare-cold-board-physical-ports.ts scripts/
-          bun scripts/prepare-cold-board-physical-ports.ts
-          cp ../scripts/route-real-poured-islands.ts scripts/
-          bun scripts/route-real-poured-islands.ts
+          git apply ../scripts/icepi-actual-drill-center.patch
+          python3 ../scripts/replan-ports-with-real-copper.py
+          if [ "$CHECK" = exact ]; then python3 ../scripts/score-exact-board-copper.py; fi
+          cp ../scripts/compare-ethernet-clearance.ts scripts/
+          bun scripts/compare-ethernet-clearance.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: all-real-pcb-ports-${{ matrix.schedule }}-${{ matrix.fill }}
-          path: result
-          if-no-files-found: ignore
-      - uses: actions/download-artifact@v4
-        with:
-          name: latest-tested-router
-          run-id: 46638957988
-          github-token: ${{ github.token }}
-          path: packages
-      - run: npm install --no-audit --no-fund --no-save ./packages/tscircuit-capacity-autorouter-*.tgz
-      - run: timeout 95m bun scripts/route-open-physical-pads.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: refilled-routed-board-${{ matrix.schedule }}-${{ matrix.fill }}
-          path: downstream
-          if-no-files-found: ignore
-      - run: |
-          cp downstream/generated-processor.json.gz result/generated-processor.json.gz
-          python scripts/merge-normal-router-phase-for-kicad.py
-      - run: |
-          /usr/bin/python3 scripts/check-pure-tsx-board.py
-          /usr/bin/python3 scripts/compare-icepi-native-lengths.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: verified-refilled-planes-${{ matrix.schedule }}-${{ matrix.fill }}
-          path: native
+          name: measured-native-ethernet-with-${{ matrix.comparison }}
+          path: calculated
           if-no-files-found: ignore
