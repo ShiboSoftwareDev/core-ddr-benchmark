@@ -1,183 +1,156 @@
 import { Fragment, type ReactElement } from "react"
 
-export type NativePad = {
+type NativePad = {
+  name: string
   pin: string | null
-  nativePin: string
-  kind: string
+  kind: "hole" | "plated" | "smd"
   shape: string
-  sourceNet: string | null
   x: number
   y: number
   width: number
   height: number
   rotation: number
-  cornerRadius: number
+  layers: string[]
   drillWidth?: number
   drillHeight?: number
-  drillOffset?: { x: number; y: number }
+  cornerRadius?: number
   points?: { x: number; y: number }[]
 }
 
 export type NativePartData = {
   name: string
-  nativeReference: string
   value: string
-  footprint: string
   x: number
   y: number
-  layer: string
-  pinLabels: Record<string, string[] | undefined>
+  layer: "top" | "bottom"
+  pinLabels: Record<string, string[]>
   pads: NativePad[]
-  silkscreen: { x: number; y: number }[][]
 }
 
-/** Native positions are already rotated into the board's right-handed frame.
- * originalLayer prevents bottom-side pads from being reflected a second time.
- * Generic chips preserve arbitrary source pinouts and values without inventing
- * simulation models for processors, connectors or unpopulated components.
- */
-export function NativePart({ part }: { part: NativePartData }): ReactElement {
-  const pinLabels: Record<string, string[]> = Object.fromEntries(
-    Object.entries(part.pinLabels).map(([pin, labels]) => {
-      if (!labels)
-        throw new Error(`Missing native pin aliases: ${part.name}.${pin}`)
-      return [pin, labels]
-    }),
+function renderPad(part: NativePartData, pad: NativePad): ReactElement {
+  const place = {
+    name: pad.name,
+    pcbX: pad.x,
+    pcbY: pad.y,
+    portHints: pad.pin ? [pad.pin] : [],
+  }
+  if (pad.kind === "hole") {
+    if (pad.drillWidth === undefined || pad.drillHeight === undefined)
+      throw new Error(`Missing native drill for ${part.name}.${pad.name}`)
+    if (pad.drillWidth === pad.drillHeight)
+      return <hole {...place} shape="circle" diameter={pad.drillWidth} />
+    return (
+      <hole
+        {...place}
+        shape="pill"
+        width={pad.drillWidth}
+        height={pad.drillHeight}
+        pcbRotation={pad.rotation}
+      />
+    )
+  }
+  if (pad.kind === "plated") {
+    if (pad.drillWidth === undefined || pad.drillHeight === undefined)
+      throw new Error(`Missing native drill for ${part.name}.${pad.name}`)
+    if (pad.shape === "circle")
+      return (
+        <platedhole
+          {...place}
+          shape="circle"
+          outerDiameter={pad.width}
+          holeDiameter={pad.drillWidth}
+        />
+      )
+    if (pad.shape === "oval")
+      return (
+        <platedhole
+          {...place}
+          shape="pill"
+          outerWidth={pad.width}
+          outerHeight={pad.height}
+          holeWidth={pad.drillWidth}
+          holeHeight={pad.drillHeight}
+          pcbRotation={pad.rotation}
+        />
+      )
+    if (pad.drillWidth === pad.drillHeight)
+      return (
+        <platedhole
+          {...place}
+          shape="circular_hole_with_rect_pad"
+          rectPadWidth={pad.width}
+          rectPadHeight={pad.height}
+          holeDiameter={pad.drillWidth}
+          rectBorderRadius={pad.cornerRadius}
+          pcbRotation={pad.rotation}
+        />
+      )
+    return (
+      <platedhole
+        {...place}
+        shape="pill_hole_with_rect_pad"
+        rectPadWidth={pad.width}
+        rectPadHeight={pad.height}
+        holeWidth={pad.drillWidth}
+        holeHeight={pad.drillHeight}
+        rectBorderRadius={pad.cornerRadius}
+        pcbRotation={pad.rotation}
+      />
+    )
+  }
+  const layer = pad.layers[0]
+  if (layer !== "top" && layer !== "bottom")
+    throw new Error(`Unsupported native SMT layer for ${part.name}.${pad.name}`)
+  if (pad.shape === "circle")
+    return (
+      <smtpad {...place} layer={layer} shape="circle" radius={pad.width / 2} />
+    )
+  if (pad.shape === "custom") {
+    if (!pad.points)
+      throw new Error(`Missing native polygon for ${part.name}.${pad.name}`)
+    return (
+      <smtpad {...place} layer={layer} shape="polygon" points={pad.points} />
+    )
+  }
+  if (pad.shape === "oval")
+    return (
+      <smtpad
+        {...place}
+        layer={layer}
+        shape="rotated_pill"
+        width={pad.width}
+        height={pad.height}
+        radius={Math.min(pad.width, pad.height) / 2}
+        ccwRotation={pad.rotation}
+      />
+    )
+  return (
+    <smtpad
+      {...place}
+      layer={layer}
+      shape="rotated_rect"
+      width={pad.width}
+      height={pad.height}
+      cornerRadius={pad.cornerRadius}
+      ccwRotation={pad.rotation}
+    />
   )
+}
+
+export function NativePart({ part }: { part: NativePartData }): ReactElement {
   return (
     <chip
       name={part.name}
       manufacturerPartNumber={part.value}
-      pinLabels={pinLabels}
+      pinLabels={part.pinLabels}
       pcbX={part.x}
       pcbY={part.y}
-      layer={part.layer as "top" | "bottom"}
+      layer={part.layer}
       noSchematicRepresentation
-      pcbStyle={{ silkscreenTextPosition: "none" }}
       footprint={
-        <footprint originalLayer={part.layer as "top" | "bottom"}>
-          {part.pads.map((pad, index) => {
-            const placement = {
-              pcbX: pad.x,
-              pcbY: pad.y,
-              portHints: pad.pin ? [pad.pin] : [],
-            }
-            const holeWidth = pad.drillWidth!
-            const holeHeight = pad.drillHeight!
-            let primitive: ReactElement
-            if (pad.kind === "np_thru_hole") {
-              primitive =
-                holeWidth === holeHeight ? (
-                  <hole pcbX={pad.x} pcbY={pad.y} diameter={holeWidth} />
-                ) : (
-                  <hole
-                    pcbX={pad.x}
-                    pcbY={pad.y}
-                    shape="pill"
-                    width={holeWidth}
-                    height={holeHeight}
-                    pcbRotation={pad.rotation}
-                  />
-                )
-            } else if (pad.kind === "thru_hole") {
-              if (pad.shape === "circle" && holeWidth === holeHeight) {
-                primitive = (
-                  <platedhole
-                    {...placement}
-                    shape="circle"
-                    outerDiameter={pad.width}
-                    holeDiameter={holeWidth}
-                  />
-                )
-              } else if (pad.shape === "oval") {
-                primitive = (
-                  <platedhole
-                    {...placement}
-                    shape="pill"
-                    outerWidth={pad.width}
-                    outerHeight={pad.height}
-                    holeWidth={holeWidth}
-                    holeHeight={holeHeight}
-                    pcbRotation={pad.rotation}
-                    holeOffsetX={pad.drillOffset!.x}
-                    holeOffsetY={pad.drillOffset!.y}
-                  />
-                )
-              } else if (holeWidth !== holeHeight) {
-                primitive = (
-                  <platedhole
-                    {...placement}
-                    shape="pill_hole_with_rect_pad"
-                    rectPadWidth={pad.width}
-                    rectPadHeight={pad.height}
-                    holeWidth={holeWidth}
-                    holeHeight={holeHeight}
-                    pcbRotation={pad.rotation}
-                    rectBorderRadius={pad.cornerRadius}
-                    holeOffsetX={pad.drillOffset!.x}
-                    holeOffsetY={pad.drillOffset!.y}
-                  />
-                )
-              } else {
-                primitive = (
-                  <platedhole
-                    {...placement}
-                    shape="circular_hole_with_rect_pad"
-                    rectPadWidth={pad.width}
-                    rectPadHeight={pad.height}
-                    holeDiameter={holeWidth}
-                    pcbRotation={pad.rotation}
-                    rectBorderRadius={pad.cornerRadius}
-                    holeOffsetX={pad.drillOffset!.x}
-                    holeOffsetY={pad.drillOffset!.y}
-                  />
-                )
-              }
-            } else if (pad.shape === "circle") {
-              primitive = (
-                <smtpad {...placement} shape="circle" radius={pad.width / 2} />
-              )
-            } else if (pad.shape === "oval") {
-              primitive = (
-                <smtpad
-                  {...placement}
-                  shape="rotated_pill"
-                  width={pad.width}
-                  height={pad.height}
-                  radius={Math.min(pad.width, pad.height) / 2}
-                  ccwRotation={pad.rotation}
-                />
-              )
-            } else if (pad.shape === "custom") {
-              if (!pad.points)
-                throw new Error(
-                  `Missing custom polygon for ${part.name}.${pad.nativePin}`,
-                )
-              primitive = (
-                <smtpad {...placement} shape="polygon" points={pad.points} />
-              )
-            } else if (pad.shape === "rect" || pad.shape === "roundrect") {
-              primitive = (
-                <smtpad
-                  {...placement}
-                  shape="rotated_rect"
-                  width={pad.width}
-                  height={pad.height}
-                  ccwRotation={pad.rotation}
-                  cornerRadius={pad.cornerRadius}
-                />
-              )
-            } else {
-              throw new Error(
-                `Unsupported pad shape ${part.name}.${pad.nativePin}: ${pad.shape}`,
-              )
-            }
-            return <Fragment key={index}>{primitive}</Fragment>
-          })}
-          {part.silkscreen.map((points, index) => (
-            <Fragment key={index}>
-              <silkscreenpath route={points} strokeWidth={0.12} />
-            </Fragment>
+        <footprint originalLayer={part.layer}>
+          {part.pads.map((pad) => (
+            <Fragment key={pad.name}>{renderPad(part, pad)}</Fragment>
           ))}
         </footprint>
       }
