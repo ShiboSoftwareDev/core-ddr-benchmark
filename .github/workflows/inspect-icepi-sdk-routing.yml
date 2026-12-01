@@ -1,4 +1,4 @@
-name: Trace one native copper net through every representation of the processor handoff
+name: Preserve source trace identity for copper crossing the processor handoff
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [native, shared-graph-map]
+        mode: [native, source-trace]
     env:
       MODE: ${{ matrix.mode }}
     steps:
@@ -37,13 +37,13 @@ jobs:
           bun install --frozen-lockfile
           git apply ../scripts/icepi-preload-via.patch
           cp ../scripts/check-icepi-processor-ports.ts scripts/
-          if [ "$MODE" = shared-graph-map ]; then
-            python3 ../scripts/pass-pipeline-map-to-preload.py
+          if [ "$MODE" = source-trace ]; then
+            python3 ../scripts/keep-saved-copper-identity.py
           fi
           timeout 48m bun scripts/check-icepi-processor-ports.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: processor-owner-${{ matrix.mode }}
+          name: source-trace-owner-${{ matrix.mode }}
           path: calculated
           if-no-files-found: ignore
