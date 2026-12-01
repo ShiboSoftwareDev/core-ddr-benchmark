@@ -149,10 +149,7 @@ function searchPair(pair,owner,avoid=[]){
 }
 const span=r=>Math.max(...r.anchors.map(a=>a.x))-Math.min(...r.anchors.map(a=>a.x))+Math.max(...r.anchors.map(a=>a.y))-Math.min(...r.anchors.map(a=>a.y))
 const score=r=>(r.group?0:1e4)+(process.env.INITIAL==="processor-first"?(r.group==="Peripheral signals"?400:0):0)+span(r)
-const feedback=JSON.parse(readFileSync("initial-pass/disconnection-causes.json","utf8"))
-const unresolvedNames=new Set(feedback.map(f=>f.name))
-const priority=row=>process.env.INITIAL.startsWith("constrained")&&unresolvedNames.has(row.name)?-1000:0
-for(const row of rows.toSorted((a,b)=>priority(a)-priority(b)||score(a)-score(b))){
+for(const row of rows.toSorted((a,b)=>score(a)-score(b))){
  const groups=new Map(),root=x=>{let k=x;while(groups.has(k))k=groups.get(k);return k}
  const unique=new Map(row.anchors.map(p=>[[p.x.toFixed(6),p.y.toFixed(6),p.layer??p.layers?.join("/")].join(","),p]))
  const anchors=[...unique.values()],pairs=[]
@@ -190,54 +187,60 @@ for(const row of rows.toSorted((a,b)=>priority(a)-priority(b)||score(a)-score(b)
  writeFileSync("downstream/rails.json",JSON.stringify(report))
 }
 
-
-const requests=new Map([...pairByRoute].map(([t,r])=>[t.pcb_trace_id,r]))
-const replaceAll=tracks=>all.splice(0,all.length,...tracks)
-function connect(request,id,locked,depth,attempt){
- if(attempt.count>=16)return false
- attempt.count++
- const {pair,owner}=request,snapshot=all.slice(),eligible=t=>requests.has(t.pcb_trace_id)&&!locked.has(t.pcb_trace_id)
- const soft=depth>0?snapshot.filter(eligible):[],hard=soft.length?snapshot.filter(t=>!eligible(t)):snapshot
- replaceAll(hard)
- let plan
- try{plan=searchPair(pair,owner,soft)}catch(e){console.log("REPAIR_SEARCH_ERROR",String(e))}
- replaceAll(snapshot)
- if(!plan)return false
- plan.pcb_trace_id=id
- const checker=new RoutedBusCopper({...srj,buses:[],connections:[pair]},snapshot)
- const conflicts=checker.conflicts(plan,soft)
- if(conflicts.length>4||(!depth&&conflicts.length))return false
- const occupied=new Set(conflicts),beforeLocks=new Set(locked)
- replaceAll([...snapshot.filter(t=>!occupied.has(t)),plan]);locked.add(id)
- for(const original of conflicts){
-  const moved=connect(requests.get(original.pcb_trace_id),original.pcb_trace_id,locked,depth-1,attempt)
-  if(!moved){replaceAll(snapshot);for(const key of [...locked])if(!beforeLocks.has(key))locked.delete(key);return false}
- }
- return true
-}
-let added=0
-for(let round=0;round<3;round++){
- let progress=0
- for(const {row,root,groups,pairs} of unfinished){
-  const tried=new Map()
-  for(const {a,b} of pairs){
-   const l=root(a.root),r=root(b.root)
-   if(l===r)continue
-   const k=[l,r].sort().join("|")
-   if((tried.get(k)??0)>=2)continue
-   tried.set(k,(tried.get(k)??0)+1)
-   const id="negotiated-bridge-"+added
-   const pair={...row.conn,name:row.conn.name+"-negotiated-"+added,pointsToConnect:[a,b]}
-   const request={pair,owner:row.conn.name},steps={count:0},depth=process.env.INITIAL==="constrained-first"?1:2
-   if(!connect(request,id,new Set(),depth,steps))continue
-   requests.set(id,request);groups.set(l,r);added++;progress++
-   console.log("REPAIRED_REGION",JSON.stringify({name:row.name,round,steps:steps.count}))
+const peerCounts={},possible=[],baseOwner=new Set(read("fresh/phase-5-input.json.gz").traces.map(t=>t.pcb_trace_id))
+let improvement=0
+const layerType=t=>t.pcb_trace_id.startsWith("routed-island-")?"ordinary":t.pcb_trace_id.startsWith("plane-island-")?"plane":t.pcb_trace_id.startsWith("auto-bga-")?"bga":baseOwner.has(t.pcb_trace_id)?"existing":"storage"
+const replaceAll=t=>all.splice(0,all.length,...t)
+for(const {row,root,groups,pairs} of unfinished){
+ const seen=new Map()
+ for(const p of pairs){
+  const left=root(p.a.root),right=root(p.b.root)
+  if(left===right)continue
+  const key=[left,right].sort().join("|")
+  if((seen.get(key)??0)>=2)continue
+  seen.set(key,(seen.get(key)??0)+1)
+  const pair={...row.conn,name:row.conn.name+"-resolve-"+seen.size,pointsToConnect:[p.a,p.b]},owner=row.conn.name
+  const snapshot=all.slice()
+  let handled=false
+  const modes=["ordinary"]
+  for(const mode of modes){
+   const canRemove=t=>mode==="ordinary"?pairByRoute.has(t):mode==="placement"?layerType(t)!=="existing":true
+   const soft=all.filter(canRemove),hard=all.filter(t=>!canRemove(t))
+   replaceAll(hard)
+   let candidate
+   try{candidate=searchPair(pair,owner,mode==="source"?[]:soft)}catch(e){console.log("RELAXED_SEARCH_FAILED",String(e))}
+   replaceAll(snapshot)
+   if(!candidate)continue
+   const ledger=new RoutedBusCopper({...srj,buses:[],connections:[row.conn]},snapshot)
+   const conflicts=ledger.conflicts(candidate,soft)
+   const kinds=conflicts.reduce((out,t)=>{const type=layerType(t);out[type]=(out[type]??0)+1;return out},{})
+   console.log("CAUSE_OF_DISCONNECTION",JSON.stringify({net:row.name,mode,kinds,contacts:conflicts.slice(0,6).map(t=>[t.pcb_trace_id,t.connection_name])}))
+   possible.push({name:row.name,mode,kinds})
+   if(conflicts.length>6)break
+   const conflictSet=new Set(conflicts)
+   candidate.pcb_trace_id="routed-island-"+newRoutes.length
+   replaceAll([...snapshot.filter(t=>!conflictSet.has(t)),candidate])
+   const replacements=new Map()
+   for(const original of conflicts){
+    const request=pairByRoute.get(original)
+    let next
+    try{next=searchPair(request.pair,request.owner)}catch(e){console.log("RELOCATE_FAILED",String(e))}
+    if(!next)break
+    next.pcb_trace_id=original.pcb_trace_id;all.push(next);replacements.set(original,next)
+   }
+   if(replacements.size!==conflicts.length){replaceAll(snapshot);break}
+   for(const [original,next]of replacements){
+    newRoutes[newRoutes.indexOf(original)]=next;pairByRoute.set(next,pairByRoute.get(original));pairByRoute.delete(original)
+   }
+   newRoutes.push(candidate);pairByRoute.set(candidate,{pair,owner})
+   groups.set(left,right);improvement++;handled=true
+   console.log("CONNECTED_WITH_REROUTE",row.name,conflicts.length,improvement)
+   break
   }
+  if(!handled)replaceAll(snapshot)
  }
- console.log("REGIONAL_PASS",round,progress)
- if(!progress)break
 }
-const placements=all.filter(t=>requests.has(t.pcb_trace_id))
-writeFileSync("downstream/generated-processor.json.gz",gzipSync(JSON.stringify([...nativeDroplets,...placements])))
-writeFileSync("downstream/after.json.gz",gzipSync(JSON.stringify([...raw,...placements])))
-console.log("CONNECTED_REGION_PAIRS",added)
+console.log("NEGOTIATED_COPPER",JSON.stringify({improvement,canRoute:possible.length,distinct:new Set(possible.map(p=>p.name)).size}))
+writeFileSync("downstream/generated-processor.json.gz",gzipSync(JSON.stringify([...nativeDroplets,...newRoutes])))
+writeFileSync("downstream/after.json.gz",gzipSync(JSON.stringify([...raw,...newRoutes])))
+writeFileSync("downstream/disconnection-causes.json",JSON.stringify(possible))

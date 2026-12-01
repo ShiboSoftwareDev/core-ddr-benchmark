@@ -5,13 +5,13 @@ import {getCopperPourConnectivity} from "../lib/copper-pour-connectivity/get-cop
 const read=p=>JSON.parse(gunzipSync(readFileSync("../"+p)).toString())
 const write=(p,j)=>writeFileSync("../"+p,gzipSync(JSON.stringify(j)))
 const fs=readdirSync("../fresh").filter(p=>/^phase-\d+-input/.test(p)).toSorted((a,b)=>+b.split("-")[1]-+a.split("-")[1])
-const board=read("fresh/"+fs[0]),raw=read("fresh/circuit.json.gz")
+const board=read("fresh/"+fs[0]),originalElements=read("fresh/circuit.json.gz"),raw=originalElements.filter(e=>e.type!=="pcb_trace"&&e.type!=="pcb_via")
 const source=read("source-ids/circuit.json.gz"),byName=new Map(raw.filter(n=>n.type==="source_net").map(n=>[n.name,n.source_net_id])),priorNames=new Map(source.filter(n=>n.type==="source_net").map(n=>[n.source_net_id,n.name]))
 const rows=read("prepared/remaining.json.gz")
 const produced=read("fresh/automatic-escapes.json.gz")
 for(const conn of board.connections){const label=raw.find(n=>n.type==="source_net"&&n.source_net_id===conn.name)?.name;rows.push({name:label,group:"Storage",conn})}
 const stack=["top","inner1","inner2","bottom"],extraEdges=[]
-for(const t of produced){
+for(const t of [...board.traces,...produced]){
  raw.push(t);extraEdges.push([t.connection_name,t.pcb_trace_id])
  let i=0
  for(const p of t.route.filter(p=>p.route_type==="via")){

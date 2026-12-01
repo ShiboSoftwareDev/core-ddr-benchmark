@@ -77,7 +77,7 @@ for(const part of layout.parts.filter(p=>/bga/i.test(p.footprint))){
    }
    for(const site of reserved)copper.viaKeepout[site]=0
    if(!best){(tested.length?invalid:blocked).push(t.connection.label);continue}
-   if(process.env.INITIAL==="crowded-pads" && best.affected.length===0)continue
+   if(["crowded-pads","protect-exits"].includes(process.env.INITIAL) && best.affected.length===0)continue
    const trace=best.trace
    trace.route[0].start_pcb_port_id=t.terminalId
    for(const id of best.affected)displaced.add(id)
@@ -86,7 +86,7 @@ for(const part of layout.parts.filter(p=>/bga/i.test(p.footprint))){
  const record={part:part.name,pitch,pads:terminals.length,clearInitially:options.filter(o=>o.count).length,escaped:escaped.length,blocked,invalid}
  reports.push(record);console.log("EARLY_NATIVE_BGA_EXITS",JSON.stringify(record))
 }
-const reusable=process.env.INITIAL==="signals"?[]:trunks.filter(t=>!displaced.has(t.connection_name))
+const reusable=["signals","protect-exits","all-storage"].includes(process.env.INITIAL)?[]:trunks.filter(t=>!displaced.has(t.connection_name))
 console.log("STORAGE_OWNERS_PRESERVED",JSON.stringify({proposed:trunks.length,retained:reusable.length,displaced:[...displaced].map(n=>labels.get(n)),failReasons}))
 save("fresh/automatic-escapes.json.gz",[...generated,...reusable])
 console.log("AUTOMATIC_ESCAPES",generated.length)
