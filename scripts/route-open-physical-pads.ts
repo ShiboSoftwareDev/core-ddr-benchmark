@@ -1,3 +1,5 @@
+import {localSignalSiteCandidates} from "../bus-solver/lib/reachable-signal-dogbones"
+import {signalDogboneOptions} from "../bus-solver/lib/repair-bus-dogbones"
 import {GridHeap} from "../bus-solver/lib/grid-heap"
 import {LengthSearchGrid} from "../bus-solver/lib/routed-bus-lengths/length-search-grid"
 import {simplify} from "../bus-solver/lib/geometry"
@@ -10,7 +12,7 @@ import {getCopperLayerNames} from "../bus-solver/node_modules/@tscircuit/fanout-
 import {signalWidth} from "../bus-solver/lib/repair-bus-dogbones"
 const read=p=>JSON.parse(gunzipSync(readFileSync(p)).toString())
 
-const srj=read("fresh/current-input.json.gz"),raw=read("result/after.json.gz"),rails=read("result/remaining-rails.json.gz"),inputRows=read("prepared/remaining.json.gz"),rows=inputRows.filter(r=>r.group!=="Supply").map(r=>({...r,anchors:r.conn.pointsToConnect})).concat(rails)
+const srj=read("fresh/current-input.json.gz"),raw=read("result/after.json.gz"),rails=read("result/remaining-rails.json.gz"),inputRows=read("prepared/remaining.json.gz"),rows=inputRows.filter(r=>r.group!=="Supply").map(r=>({...r,anchors:[...r.conn.pointsToConnect,...(r.connectedVias??[])]})).concat(rails)
 const physicalInput=srj,physicalCircuit=read("fresh/circuit.json.gz"),physicalLayout=read("circuits/icepi-sbc.json.gz")
 const physicalGraphics=JSON.parse(readFileSync(process.cwd().endsWith("/checks")?"../fresh/physical-graphics.json":"fresh/physical-graphics.json","utf8"))
 const more=physicalGraphics.flatMap((g,i)=>g.path.slice(1).map((b,j)=>({type:"pcb_trace",pcb_trace_id:"component-graphic-"+i+"-"+j,connection_name:"@fabricated-graphic-"+i,route:[g.path[j],b].map(p=>({...p,layer:g.layer,route_type:"wire",width:g.width}))})))
@@ -45,16 +47,28 @@ function searchPair(pair,owner){
  const wire=(p,layer)=>({route_type:"wire",x:p.x,y:p.y,width,layer})
  const seed={type:"pcb_trace",pcb_trace_id:"astar-"+pair.name,connection_name:owner,route:terminals.map(p=>wire(p,terminals[0].layer))}
  const window={connection,trace:seed,from:terminals[0],to:terminals[1],initialMm:span,targetMm:span,minMm:0,maxMm:Infinity,allowedLayers:srj.allowedLayers??stack}
+ const handed=[from,to].map((terminal,index)=>{
+   const plain={point:terminal,layers:endLayers(terminal),source:terminal,extra:0}
+   if(!terminal.layer||!terminal.pcb_port_id)return [plain]
+   const target=stack.find(z=>z.startsWith("inner")&&z!==terminal.layer)
+   if(!target)return [plain]
+   const inputConnection={...connection,pointsToConnect:[terminal,{...terminals[1-index],layer:target}]}
+   const opts=signalDogboneOptions(state,new Map([[owner,target]]))
+   const [sites]=localSignalSiteCandidates(state,inputConnection,opts)
+   return [plain,...sites.filter(q=>!copper.hasConflict(q.escape,all)&&copper.clearsBoard(q.escape)).map(q=>({point:q.point,source:terminal,layers:stack.filter(z=>z!==terminal.layer),extra:Math.hypot(q.point.x-terminal.x,q.point.y-terminal.y)+srj.minViaPadDiameter}))]
+ })
  const attempts=[]
  let chosen
  if(common&&!copper.hasConflict(seed,all)&&copper.clearsBoard(seed)) return seed
  for(const [padding,pitch] of [[4,2],[10,1.05],[20,0.75]]){
    const step=copper.pitch(pitch)
    const grid=new LengthSearchGrid({input:state,window:{...window,targetMm:span+padding},trace:seed,obstacles:all,step})
-   const ends=(terminal)=>{
+   const ends=(launches)=>{
     const nodes=new Map()
+    for(const launch of launches){
+    const terminal=launch.point
     const cx=Math.round((terminal.x-grid.origin.x)/step),cy=Math.round((terminal.y-grid.origin.y)/step)
-    for(const name of endLayers(terminal)){
+    for(const name of launch.layers){
      const z=grid.layers.indexOf(name)
      if(z<0)continue
      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
@@ -63,16 +77,18 @@ function searchPair(pair,owner){
       const id=z*grid.area+y*grid.columns+x
       if(grid.blocked[id])continue
       const q=grid.point(id)
-      if(grid.scenes[z].visible(terminal,q))nodes.set(id,Math.hypot(q.x-terminal.x,q.y-terminal.y))
+      const cost=launch.extra+Math.hypot(q.x-terminal.x,q.y-terminal.y)
+      if(cost<(nodes.get(id)?.cost??Infinity)&&grid.scenes[z].visible(terminal,q))nodes.set(id,{cost,launch})
      }
+    }
     }
     return nodes
    }
-   const start=ends(from),end=ends(to)
+   const start=ends(handed[0]),end=ends(handed[1])
    const h=id=>{const q=grid.point(id),dx=Math.abs(q.x-to.x),dy=Math.abs(q.y-to.y);return Math.max(dx,dy)+(Math.SQRT2-1)*Math.min(dx,dy)}
    const costs=new Float64Array(grid.size).fill(Infinity),prev=new Int32Array(grid.size).fill(-2)
    const queue=new GridHeap(grid.size)
-   for(const [id,d] of start){costs[id]=d;prev[id]=-1;queue.push(id,d,d+h(id))}
+   for(const [id,{cost}] of start){costs[id]=cost;prev[id]=-1;queue.push(id,cost,cost+h(id))}
    let expanded=0,found=-1
    while(queue.length&&end.size){
     queue.pop();const id=queue.id,cost=queue.g
@@ -94,18 +110,20 @@ function searchPair(pair,owner){
      costs[neighbour]=next;prev[neighbour]=id;queue.push(neighbour,next,next+h(neighbour))
     }
    }
-   const a={pitch,padding,expanded,starts:start.size,ends:end.size,found:found>=0}
+   const a={sites:handed.map(o=>o.length),pitch,padding,expanded,starts:start.size,ends:end.size,found:found>=0}
    if(found>=0) {
     const ids=[];for(let id=found;id>=0;id=prev[id])ids.push(id)
     ids.reverse()
-    let layer=grid.layers[Math.floor(ids[0]/grid.area)],points=[from]
-    const route=[]
+    const startHand=start.get(ids[0]).launch,endHand=end.get(found).launch
+    let layer=grid.layers[Math.floor(ids[0]/grid.area)],points=[startHand.point]
+    const route=startHand.extra?[wire(from,from.layer),wire(startHand.point,from.layer),grid.via(startHand.point,{from:from.layer,to:layer})]:[]
     for(const id of ids){
      const next=grid.layers[Math.floor(id/grid.area)],q=grid.point(id)
      if(next!==layer){route.push(...simplify(points).map(t=>wire(t,layer)),{...grid.via(q,{from:layer,to:next}),layers:stack,via_diameter:srj.minViaPadDiameter,via_hole_diameter:srj.minViaHoleDiameter});points=[];layer=next}
      points.push(q)
     }
-    points.push(to);route.push(...simplify(points).map(t=>wire(t,layer)))
+    points.push(endHand.point);route.push(...simplify(points).map(t=>wire(t,layer)))
+    if(endHand.extra)route.push(grid.via(endHand.point,{from:layer,to:to.layer}),wire(endHand.point,to.layer),wire(to,to.layer))
     const candidate={...seed,route}
     const actualWindow={...window,from:{...from,layer:route[0].layer},to:{...to,layer:route.at(-1).layer}}
     a.conflicts=copper.conflicts(candidate,all).map(t=>t.pcb_trace_id)

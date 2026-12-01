@@ -13,3 +13,12 @@ s=s.replace(mark,"""  const physicalRoots = new Map<string, number>()
   return {
     physicalRoots,
     getIsolatedPours()""");p.write_text(s)
+
+s=p.read_text().replace("  const components = new Map(", """  for (const port of circuitJson) {
+    if (port.type === "pcb_port") {
+      const owner = netForId(port.pcb_port_id)
+      if (owner) pouredNets.add(owner)
+    }
+  }
+  const components = new Map(""")
+p.write_text(s)

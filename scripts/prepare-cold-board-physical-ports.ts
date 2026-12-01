@@ -17,6 +17,8 @@ for(const r of rows){
   if(!physical||Math.hypot(physical.x-p.x,physical.y-p.y)>0.00001)throw Error("changed "+p.pcb_port_id)
   return {...p,root:phys.physicalRoots.get(p.pcb_port_id)??p.pcb_port_id}
  })
+ const used=new Set(r.conn.pointsToConnect.map(p=>p.root))
+ r.connectedVias=current.filter(e=>e.type==='pcb_via'&&map.getNetConnectedToId(e.pcb_via_id)===map.getNetConnectedToId(name)&&used.has(phys.physicalRoots.get(e.pcb_via_id))).map(v=>({x:v.x,y:v.y,layers:v.layers,root:phys.physicalRoots.get(v.pcb_via_id)}))
 }
 write("fresh/current-input.json.gz",board);write("prepared/remaining.json.gz",rows)
 console.log("PHYSICAL_STARTED",board.traces.length,JSON.stringify(rows.filter(r=>r.group!=="Supply").reduce((g,r)=>{const s=new Set(r.conn.pointsToConnect.map(p=>p.root));g[r.group]??=[0,0];g[r.group][s.size>1?1:0]++;return g},{})))
