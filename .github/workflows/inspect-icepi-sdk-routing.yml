@@ -1,4 +1,4 @@
-name: Join ground islands using their real copper and use durable physical pad identity for escape alternatives
+name: Route the remaining copper islands and compare incremental whole-board autorouting
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,97 +6,6 @@ permissions:
   contents: read
   actions: read
 jobs:
-  fit:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 100
-    strategy:
-      fail-fast: false
-      matrix:
-        schedule: [all]
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bus-lanes-solver
-          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
-          path: bus-solver
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: tscircuit/bga-escape-routing-solver
-          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
-          path: bga
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
-      - uses: actions/download-artifact@v4
-        with:
-          name: physical-ddr-and-future-package-exits
-          run-id: 46690120815
-          github-token: ${{ github.token }}
-          path: guard
-      - uses: actions/download-artifact@v4
-        with:
-          name: cold-protected-memory-io-peripherals-first
-          run-id: 46653731680
-          github-token: ${{ github.token }}
-          path: fresh
-      - uses: actions/download-artifact@v4
-        with:
-          name: locally-repaired-ddr-${{ matrix.schedule }}
-          run-id: 46691117040
-          github-token: ${{ github.token }}
-          path: initial-fit
-      - uses: actions/download-artifact@v4
-        with:
-          name: negotiated-bga-access-with-ddr-${{ matrix.schedule }}
-          run-id: 46692528383
-          github-token: ${{ github.token }}
-          path: repaired
-      - uses: actions/download-artifact@v4
-        with:
-          name: prepared-current-ordinary-and-planes
-          run-id: 46654111675
-          github-token: ${{ github.token }}
-          path: prepared
-      - working-directory: bga
-        run: |
-          bun install --frozen-lockfile
-          sed -i 's/const maxSteps = 3 \* cellsPerBallPitch/const maxSteps = Math.max(grid.columns, grid.rows) * Math.SQRT2/' lib/bga-escape-routing/findTerminalEscape.ts
-      - run: |
-          python3 scripts/include-stackup-in-route-length.py
-          python3 scripts/fit-physical-contact-windows.py
-      - working-directory: bus-solver
-        run: bun install --frozen-lockfile
-      - run: |
-          for round in 1 2 3 4 5 6 7; do
-            bun scripts/reselect-occupied-bga-escape.ts
-            bun scripts/recheck-local-copper.ts
-            if [ "$(cat remaining-count)" = 0 ]; then break; fi
-          done
-        env:
-          EXITS: all
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: stable-pad-access-with-ddr-${{ matrix.schedule }}
-          path: repaired
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y kicad
-          mkdir -p native
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          /usr/bin/python3 scripts/check-pure-tsx-board.py
-          /usr/bin/python3 scripts/measure-native-project-ddr.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: native-stable-pad-access-${{ matrix.schedule }}
-          path: native
-
-
   ground:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -105,8 +14,8 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/download-artifact@v4
         with:
-          name: native-physical-package-pin-connectivity
-          run-id: 46688607299
+          name: native-board-with-correct-ddr-rerouted-timing
+          run-id: 46693443355
           github-token: ${{ github.token }}
           path: native
       - uses: actions/download-artifact@v4
@@ -117,11 +26,66 @@ jobs:
           path: fresh
       - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=4 install --no-install-recommends -y kicad python3-shapely
+          sudo apt-get -o Acquire::Retries=4 install --no-install-recommends -y kicad python3-shapely python3-scipy
           rm -f native/cm0.kicad_dru
           curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          /usr/bin/python3 -u scripts/connect-overlapping-ground-regions.py
+          /usr/bin/python3 -u scripts/route-to-unconnected-ground-regions.py
       - uses: actions/upload-artifact@v4
         with:
-          name: native-board-with-required-ground-stitches
+          name: native-board-with-routed-ground-and-passing-ddr
           path: native
+
+  other-provider:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '25'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-board-with-correct-ddr-rerouted-timing
+          run-id: 46693443355
+          github-token: ${{ github.token }}
+          path: measured
+      - uses: actions/download-artifact@v4
+        with:
+          name: routed-ddr-after-copper-contacts-nominal-contact
+          run-id: 46681425750
+          github-token: ${{ github.token }}
+          path: height
+      - uses: actions/download-artifact@v4
+        with:
+          name: cold-protected-memory-io-peripherals-first
+          run-id: 46653731680
+          github-token: ${{ github.token }}
+          path: fresh
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: 1.4.2}
+      - run: bun scripts/check-kicad-connected-layers.ts
+      - run: |
+          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
+          sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
+          mkdir -p control native
+          cp measured/cm0.kicad_pcb control/
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o control/cm0.kicad_pro
+          cp control/cm0.kicad_pro native/
+          /usr/bin/python3 scripts/export-partially-routed-complete-board.py
+          curl -fsSL --retry 4 https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-2.6.0.jar -o freerouting.jar
+          echo 'a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729  freerouting.jar' | sha256sum -c
+      - name: Continue from 204 connected nets with the 50 timed memory signals protected
+        run: |
+          java -Xmx5g -Djava.awt.headless=true -jar freerouting.jar -de control/cm0.dsn+control/cm0.kicad_pcb+control/cm0.kicad_pro -do control/cm0.ses --gui.enabled=false --api_server.enabled=false --usage_and_diagnostic_data.disable_analytics=true --router.max_threads=2 --router.autorouter.max_passes=12 --router.optimizer.enabled=false
+      - run: |
+          /usr/bin/python3 scripts/measure-incrementally-routed-board.py
+          cp height/input.json.gz fresh/phase-1-input.json.gz
+          /usr/bin/python3 scripts/measure-native-project-ddr.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: incremental-provider-on-physical-204-net-board
+          path: |
+            native
+            control/cm0.ses
+            control/cm0.dsn
