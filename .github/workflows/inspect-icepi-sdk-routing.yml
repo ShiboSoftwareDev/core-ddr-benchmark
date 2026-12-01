@@ -1,4 +1,4 @@
-name: Check connected copper islands and the first rip-up pass on the accessible memory board
+name: Reserve trapped processor and storage pads and check the full TSX netlist
 on:
   push:
     branches: [bench/cold-icepi-cm0-sdk-routing]
@@ -6,98 +6,132 @@ permissions:
   contents: read
   actions: read
 jobs:
-  ground:
+  connect:
+    strategy:
+      fail-fast: false
+      matrix:
+        specimen: [open-package-pads]
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 115
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: native-board-with-reachable-ddr-pins
-          run-id: 46698674123
-          github-token: ${{ github.token }}
-          path: native
+          repository: tscircuit/checks
+          ref: 2b7e0e1e5e6adcba8cfc2181e73317706c8aae68
+          path: checks
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/bus-lanes-solver
+          ref: 5a952c1a55ba9119e5bdf8b356df34cf41281dfb
+          path: bus-solver
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/copper-pour-solver
+          ref: c019580a2d104fd0087625c4b23114e51cae3453
+          path: pours
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
         with:
           name: cold-whole-board-memory-and-io-cpu-supply
           run-id: 46646497447
           github-token: ${{ github.token }}
           path: fresh
-      - run: |
-          sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
-          sudo apt-get -o Acquire::Retries=4 install --no-install-recommends -y kicad python3-shapely python3-scipy
-          rm -f native/cm0.kicad_dru
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
-          /usr/bin/python3 -u scripts/find-bridges-between-physical-ground-islands.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: native-ground-bridges-on-reachable-205-net-board
-          path: native
-
-  other-provider:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
+          name: ordinary-local-repair-accessible-memory
+          run-id: 46699652772
+          github-token: ${{ github.token }}
+          path: previous
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '25'}
+        with:
+          repository: tscircuit/via-stitch-solver
+          ref: 64f2ac7781b795bdc0d74ba411988e60767fa653
+          path: stitch
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: tscircuit/bga-escape-routing-solver
+          ref: a444afe551690e3d0abb9ab66c10aaa4da3fba9f
+          path: bga
+          persist-credentials: false
+      - working-directory: bga
+        run: |
+          bun install --frozen-lockfile
+          sed -i 's/const maxSteps = 3 \* cellsPerBallPitch/const maxSteps = Math.max(grid.columns, grid.rows) * Math.SQRT2/' lib/bga-escape-routing/findTerminalEscape.ts
+      - working-directory: pours
+        run: bun install --frozen-lockfile
+      - working-directory: stitch
+        run: bun install --frozen-lockfile
+      - working-directory: bus-solver
+        run: bun install --frozen-lockfile
       - uses: actions/download-artifact@v4
         with:
-          name: native-board-with-reachable-ddr-pins
-          run-id: 46698674123
+          name: layer-constrained-and-pad-access-ddr-keep-signal-access
+          run-id: 46696784616
           github-token: ${{ github.token }}
-          path: measured
+          path: model
       - uses: actions/download-artifact@v4
-        with:
-          name: routed-ddr-after-copper-contacts-nominal-contact
-          run-id: 46681425750
-          github-token: ${{ github.token }}
-          path: height
-      - uses: actions/download-artifact@v4
-        with:
-          name: cold-protected-memory-io-peripherals-first
-          run-id: 46653731680
-          github-token: ${{ github.token }}
-          path: fresh
-      - uses: oven-sh/setup-bun@v2
-        with: {bun-version: 1.4.2}
-      - run: bun scripts/check-kicad-connected-layers.ts
+        with: {name: native-ordinary-local-repair-accessible-memory, run-id: 46699652772, github-token: '${{ github.token }}', path: native-previous}
+      - run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,gzip
+          nets=json.loads(gzip.decompress(Path("circuits/icepi-sbc.json.gz").read_bytes()))["nets"]
+          pairs=json.loads(Path("native-previous/drc.json").read_text())["unconnected_items"]
+          names=[n["name"] for n in nets if any("["+n["name"]+"]" in i["description"] for pair in pairs for i in pair["items"])]
+          Path("open-names.json").write_text(json.dumps(names))
+          PY
+      - working-directory: checks
+        run: |
+          bun install --frozen-lockfile
+          bun ../scripts/restore-unique-generated-trace-ids.ts
+          mkdir -p scripts
+          cp ../scripts/refill-generated-copper-for-stitching.ts scripts/
+          bun scripts/refill-generated-copper-for-stitching.ts
+          python3 ../scripts/expose-segment-roots.py
+          cp ../scripts/prepare-joined-copper-components.ts scripts/
+          bun scripts/prepare-joined-copper-components.ts
+      - run: bun scripts/reserve-unreached-pad-escapes.ts
+      - working-directory: checks
+        run: |
+          bun scripts/refill-generated-copper-for-stitching.ts
+          bun scripts/prepare-joined-copper-components.ts
+      - run: timeout 90m bun scripts/route-from-all-reachable-package-pins.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'board-with-early-cpu-pad-escapes', path: next}
       - run: |
           sudo add-apt-repository -y ppa:kicad/kicad-9.0-releases
           sudo apt-get -o Acquire::Retries=5 install --no-install-recommends -y kicad
-          mkdir -p control native
-          cp measured/cm0.kicad_pcb control/
-          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o control/cm0.kicad_pro
-          cp control/cm0.kicad_pro native/
-          /usr/bin/python3 scripts/export-partially-routed-complete-board.py
-          curl -fsSL --retry 4 https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-2.6.0.jar -o freerouting.jar
-          echo 'a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729  freerouting.jar' | sha256sum -c
-      - name: Measure the first rip-up pass on the 205-net board with reachable RAM pads
-        run: |
-          java -Xmx5g -Djava.awt.headless=true -jar freerouting.jar -de control/cm0.dsn+control/cm0.kicad_pcb+control/cm0.kicad_pro -do control/cm0.ses --gui.enabled=false --api_server.enabled=false --usage_and_diagnostic_data.disable_analytics=true --router.max_threads=2 --router.autorouter.max_passes=1 --router.optimizer.enabled=false
-      - run: |
-          /usr/bin/python3 scripts/read-regenerated-copper-with-fixed-memory.py
-          cp height/input.json.gz fresh/phase-1-input.json.gz
+          mkdir -p native
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pcb -o native/cm0.kicad_pcb
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/cheyao/icepi-sbc/45037f8522e6b95649ab43772b08fe223cb87f01/hardware/cm0.kicad_pro -o native/cm0.kicad_pro
+          cp model/input.json.gz fresh/phase-1-input.json.gz
+          /usr/bin/python3 scripts/check-pure-tsx-board.py
           /usr/bin/python3 scripts/measure-native-project-ddr.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: first-ordinary-provider-pass-on-reachable-205-net-board
-          path: |
-            native
-            control/cm0.ses
-            control/cm0.dsn
-  endpoints:
+        with: {name: 'native-board-with-early-cpu-pad-escapes', path: native}
+
+  netlist:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env: {MEMORY_SUPPLIES: cpu-supply}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
+      - uses: oven-sh/setup-bun@v2
+        with: {bun-version: 1.4.2}
       - uses: actions/download-artifact@v4
-        with: {name: native-board-with-reachable-ddr-pins, run-id: 46698674123, github-token: '${{ github.token }}', path: reachable}
-      - uses: actions/download-artifact@v4
-        with: {name: native-board-with-correct-ddr-rerouted-timing, run-id: 46693443355, github-token: '${{ github.token }}', path: initial}
-      - uses: actions/download-artifact@v4
-        with: {name: native-negotiated-ordinary-signal-routes, run-id: 46697800724, github-token: '${{ github.token }}', path: moved}
-      - run: python3 scripts/locate-remaining-open-endpoints.py
+        with: {name: cold-whole-board-memory-and-io-cpu-supply, run-id: 46646497447, github-token: '${{ github.token }}', path: fresh}
+      - run: |
+          echo '{"private":true,"type":"module","dependencies":{"tscircuit":"0.0.3306","react":"19.1.0","@tscircuit/math-utils":"0.0.39","circuit-json-to-connectivity-map":"latest"}}' > package.json
+          bun install
+          ARCHIVE=fresh/circuit.json.gz bun scripts/audit-all-declared-pad-memberships.tsx
+          bun scripts/audit-all-declared-pad-memberships.tsx

@@ -28,7 +28,6 @@ const drops = packages.map(part => {
     ),
   }
 }).filter(part => part.traces.length)
-export const planeDropPins = new Set(drops.flatMap(part => part.traces.map(trace => trace.from)))
 const supply = nets.find(net=>net.name === "+1V5")!
 const supplyDrops = drops.flatMap(part=>part.traces.filter(t=>t.to==="net."+supply.selectorName))
 const cpuSupply = process.env.MEMORY_SUPPLIES === "cpu-supply" ? supplyDrops.filter(t=>t.from.startsWith(".U1 ")) : []
@@ -43,6 +42,9 @@ export const ddrPhaseIndex = Number(cpuSupply.length>0)+Number(firstGround.lengt
 const allSupply = new Set([...supplyDrops,...ramGround])
 const later = drops.map(p=>({...p,traces:p.traces.filter(t=>!allSupply.has(t))})).filter(p=>p.traces.length)
 const phases=[...(firstGround.length?[{name:"DDR ground fanout",index:0,traces:firstGround}]:[]),...(cpuSupply.length?[{name:"CPU memory supply",index:Number(firstGround.length>0),traces:cpuSupply}]:[]),...later.map((p,i)=>({name:p.name+" supply fanout",index:ddrPhaseIndex+1+i,traces:p.traces}))]
+export const planeDropPins = new Set(
+  [...phases.flatMap(phase => phase.traces), ...memorySupplyTraces].map(trace => trace.from),
+)
 export const firstSignalPhaseIndex=ddrPhaseIndex+1+later.length
 export function IcePiPowerFanout(){
  return <>{phases.map(p=><Fragment key={p.index}>
