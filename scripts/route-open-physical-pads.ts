@@ -159,7 +159,7 @@ for(const row of rows.toSorted((a,b)=>score(a)-score(b))){
  pairs.sort((a,b)=>a.d-b.d)
  const failures=new Map(),seen=new Set()
  let attempts=0,routed=0
- const maxTries=row.group?24:85
+ const maxTries=row.group?24:(process.env.INITIAL==='plane-ports'?240:85)
  for(const {a,b,d} of pairs){
   const left=root(a.root),right=root(b.root)
   if(left===right)continue
