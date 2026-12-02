@@ -1,0 +1,293 @@
+{
+  "board": "OrangeCrab r0.2.1, spaced peripheral layout",
+  "description": "Replay of native routing stages on the complete board with all 34 zone definitions. The bus, fanout and multilayer search generate the copper. A local exit for a peripheral pad can be planned before nearby ground and peripheral traces are committed. Used exits join their carriers in the final traces.",
+  "publishedTscircuit": "0.0.3306",
+  "signalLayers": [
+    "top",
+    "inner2",
+    "bottom"
+  ],
+  "components": 163,
+  "physicalPadsAndHoles": 893,
+  "namedNets": 170,
+  "connectedNets": 106,
+  "routableNets": 152,
+  "routedTraces": 470,
+  "vias": 402,
+  "declaredZones": 34,
+  "generatedPourIslands": 250,
+  "ddrConnected": 50,
+  "ddrLimits": {
+    "met": 10,
+    "exceeded": 0,
+    "incomplete": 0
+  },
+  "constraints": [
+    {
+      "name": "DDR3_CTRL_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.879998999999998,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS0_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.880001,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS1_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.8800009999999752,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte0 DQ/DM to DQS (\u00a79.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.1500017071173936,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS0 pair (\u00a79.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 7.071073859776789e-07,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte1 DQ/DM to DQS (\u00a79.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.1499999999999915,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS1 pair (\u00a79.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 1.0658141036401503e-14,
+      "status": "met"
+    },
+    {
+      "name": "U4 clock pair (\u00a79.11)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 1.4142135604799932e-06,
+      "status": "met"
+    },
+    {
+      "name": "U4 inter-byte DQS (\u00a79.9)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": 0.2700007071174042,
+      "status": "met"
+    },
+    {
+      "name": "U4 address/command to CK (\u00a79.10)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": 2.4199997071032513,
+      "status": "met"
+    }
+  ],
+  "findings": {
+    "boardEdge": 0,
+    "runtime": 0,
+    "routing": 0,
+    "overlap": 0,
+    "padTrace": 0,
+    "viaTrace": 0,
+    "viaPad": 0,
+    "viaSpacing": 0,
+    "contiguous": 0,
+    "viaInPad": 0,
+    "holeTrace": 0
+  },
+  "nativeSdkChecks": {
+    "pcb_port_not_connected_error": 173,
+    "pcb_bus_length_skew_error": 2,
+    "pcb_copper_pour_isolated_warning": 93,
+    "traceThicknessErrors": 0
+  },
+  "skewFindingsWithChecks603": 0,
+  "remainingNets": [
+    {
+      "name": "GND",
+      "members": 254
+    },
+    {
+      "name": "SPI_CONFIG_SS",
+      "members": 3
+    },
+    {
+      "name": "SPI_CONFIG_SCK",
+      "members": 3
+    },
+    {
+      "name": "SPI_CONFIG_MISO",
+      "members": 2
+    },
+    {
+      "name": "QSPI_D3",
+      "members": 2
+    },
+    {
+      "name": "FPGA_RESET",
+      "members": 4
+    },
+    {
+      "name": "JTAG_TDI",
+      "members": 2
+    },
+    {
+      "name": "JTAG_TMS",
+      "members": 2
+    },
+    {
+      "name": "REF_CLK",
+      "members": 2
+    },
+    {
+      "name": "P1.1V",
+      "members": 30
+    },
+    {
+      "name": "P3.3V",
+      "members": 37
+    },
+    {
+      "name": "ECP5_VREF",
+      "members": 15
+    },
+    {
+      "name": "P2.5V",
+      "members": 12
+    },
+    {
+      "name": "IO_SCL",
+      "members": 2
+    },
+    {
+      "name": "IO_SDA",
+      "members": 2
+    },
+    {
+      "name": "IO_5",
+      "members": 2
+    },
+    {
+      "name": "IO_6",
+      "members": 2
+    },
+    {
+      "name": "IO_9",
+      "members": 2
+    },
+    {
+      "name": "IO_12",
+      "members": 2
+    },
+    {
+      "name": "IO_11",
+      "members": 2
+    },
+    {
+      "name": "IO_10",
+      "members": 2
+    },
+    {
+      "name": "IO_13",
+      "members": 2
+    },
+    {
+      "name": "IO_0",
+      "members": 2
+    },
+    {
+      "name": "IO_MOSI",
+      "members": 2
+    },
+    {
+      "name": "SD0_DAT2",
+      "members": 3
+    },
+    {
+      "name": "SD0_DAT1",
+      "members": 3
+    },
+    {
+      "name": "SD0_DAT3",
+      "members": 2
+    },
+    {
+      "name": "SD0_CMD",
+      "members": 3
+    },
+    {
+      "name": "LED_B",
+      "members": 2
+    },
+    {
+      "name": "LED_G",
+      "members": 2
+    },
+    {
+      "name": "LED_R",
+      "members": 2
+    },
+    {
+      "name": "USB_D-",
+      "members": 2
+    },
+    {
+      "name": "P1.35V",
+      "members": 27
+    },
+    {
+      "name": "USER_BUTTON",
+      "members": 4
+    },
+    {
+      "name": "ADC_SENSE_LO",
+      "members": 3
+    },
+    {
+      "name": "ADC_MUX2",
+      "members": 2
+    },
+    {
+      "name": "ADC_MUX1",
+      "members": 2
+    },
+    {
+      "name": "IO_A2",
+      "members": 2
+    },
+    {
+      "name": "IO_A1",
+      "members": 2
+    },
+    {
+      "name": "Net-(C27-Pad1)",
+      "members": 3
+    },
+    {
+      "name": "Net-(R44-Pad1)",
+      "members": 2
+    },
+    {
+      "name": "/DRAM/RAM_VDD",
+      "members": 16
+    },
+    {
+      "name": "/IO/A1",
+      "members": 3
+    },
+    {
+      "name": "/IO/A0",
+      "members": 3
+    },
+    {
+      "name": "/IO/A3",
+      "members": 3
+    },
+    {
+      "name": "/DRAM/RAM_ZQ",
+      "members": 2
+    }
+  ]
+}
