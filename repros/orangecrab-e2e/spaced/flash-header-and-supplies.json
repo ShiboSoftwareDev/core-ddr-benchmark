@@ -1,6 +1,6 @@
 {
   "board": "OrangeCrab r0.2.1 with spaced peripherals",
-  "method": "Local replay of automatically generated TSX routing stages. Single-ended memory lanes and signal traces can move together. Refilled all 34 zones after restoring the ground connection.",
+  "method": "Local routing-stage replay. Reconnected /IO/A2 by rerouting four automatically generated branches at their legal local widths, then refilled all 34 original zones.",
   "assessment": {
     "id": "reviewed-spaced",
     "components": 163,
@@ -10,10 +10,10 @@
     "nets": 170,
     "expectedNets": 170,
     "routableNets": 152,
-    "connectedNets": 147,
-    "pcbTraces": 627,
-    "vias": 566,
-    "copperPours": 466,
+    "connectedNets": 148,
+    "pcbTraces": 628,
+    "vias": 569,
+    "copperPours": 480,
     "geometryErrors": [],
     "membershipErrors": [],
     "missingCopper": [
@@ -32,10 +32,6 @@
       {
         "name": "IO_A3",
         "members": 2
-      },
-      {
-        "name": "/IO/A2",
-        "members": 3
       }
     ],
     "findings": {
@@ -62,9 +58,13 @@
     }
   },
   "nativeRoutingChecks": {
-    "pcb_port_not_connected_error": 32,
-    "pcb_copper_pour_isolated_warning": 226,
-    "pcb_trace_error": 3,
+    "pcb_port_not_connected_error": 31,
+    "pcb_copper_pour_isolated_warning": 235,
+    "pcb_trace_error": 4,
     "traceThicknessErrors": 0
+  },
+  "traceEndpoints": {
+    "unconnectedEndpointsWithChecks608": 0,
+    "contactEvidence": "The 3 flagged endpoints lie in connected same-net copper polygons on their trace layers."
   }
 }
