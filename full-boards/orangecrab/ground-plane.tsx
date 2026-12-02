@@ -10,14 +10,12 @@ type GroundPlaneProps = {
   }
   parts: NativePartData[]
   outline: NonNullable<BoardProps["outline"]>
-  boardEdgeMargin: number
 }
 
 export function GroundPlane({
   net,
   parts,
   outline,
-  boardEdgeMargin,
 }: GroundPlaneProps) {
   const surfacePorts = new Set(
     parts.flatMap((part) =>
@@ -51,7 +49,7 @@ export function GroundPlane({
         layer="inner1"
         outline={outline}
         clearance={0.1}
-        boardEdgeMargin={boardEdgeMargin}
+        boardEdgeMargin={0.2}
         unbroken
         useThermalReliefs={false}
       />

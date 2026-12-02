@@ -68,7 +68,6 @@ export default function OrangeCrab() {
         net={ground}
         parts={source.parts}
         outline={source.outline}
-        boardEdgeMargin={source.rules.appliedGlobalClearance}
       />
       {phases.map((phase, phaseIndex) => (
         <Fragment key={phase}>
