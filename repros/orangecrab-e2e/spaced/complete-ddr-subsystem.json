@@ -14,6 +14,8 @@
   "vias": 87,
   "copperPours": 3,
   "findings": {
+    "boardEdge": 0,
+    "runtime": 0,
     "routing": 0,
     "overlap": 0,
     "padTrace": 0,
@@ -91,5 +93,6 @@
       "maxLengthSkew": 2.54,
       "status": "met"
     }
-  ]
+  ],
+  "boardEdgeMarginMm": 0.2
 }
