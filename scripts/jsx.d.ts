@@ -2,6 +2,7 @@ import type * as Props from "@tscircuit/props"
 import type { Attributes } from "react"
 interface DdrElements {
   board: Props.BoardProps & Attributes
+  copperpour: Props.CopperPourProps & Attributes
   autoroutingphase: Props.AutoroutingPhaseProps & Attributes
   trace: Props.TraceProps & Attributes
   net: Props.NetProps & Attributes

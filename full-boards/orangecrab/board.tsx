@@ -3,8 +3,11 @@ import { readFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
 import { Fragment } from "react"
 import { NativePart, type NativePartData } from "../native-part"
+import { GroundPlane } from "./ground-plane"
 
 type BoardNet = {
+  nativeNet: string
+  endpoints: { ref: string; pin: string }[]
   name: string
   path: string[]
   width: number
@@ -34,8 +37,10 @@ const source: OrangeCrabSource = JSON.parse(
 )
 const byteGroups = ["byte0", "byte1"]
 const phases = [...byteGroups, "remaining", "other_signals", "power"]
-const routableNets = source.traces.filter((net) => net.path.length > 1)
-const singlePinNets = source.traces.filter((net) => net.path.length === 1)
+const ground = source.traces.find((net) => net.nativeNet === "GND")!
+const signalAndPowerNets = source.traces.filter((net) => net !== ground)
+const routableNets = signalAndPowerNets.filter((net) => net.path.length > 1)
+const singlePinNets = signalAndPowerNets.filter((net) => net.path.length === 1)
 
 export default function OrangeCrab() {
   return (
@@ -59,13 +64,18 @@ export default function OrangeCrab() {
       {source.parts.map((part) => (
         <NativePart key={part.name} part={part} />
       ))}
+      <GroundPlane
+        net={ground}
+        parts={source.parts}
+        outline={source.outline}
+      />
       {phases.map((phase, phaseIndex) => (
         <Fragment key={phase}>
           <autoroutingphase
             name={phase}
-            phaseIndex={phaseIndex}
+            phaseIndex={phaseIndex + 1}
             autorouter={byteGroups.includes(phase) ? "bus_lanes" : "auto_local"}
-            connections={source.traces
+            connections={signalAndPowerNets
               .filter((net) => net.group === phase)
               .flatMap((net) => net.path)}
           />
@@ -77,7 +87,7 @@ export default function OrangeCrab() {
             name={net.name}
             connectsTo={net.path}
             nominalTraceWidth={net.width}
-            routingPhaseIndex={phases.indexOf(net.group)}
+            routingPhaseIndex={phases.indexOf(net.group) + 1}
           />
         </Fragment>
       ))}
@@ -85,8 +95,10 @@ export default function OrangeCrab() {
         <Fragment key={byte}>
           <bus
             name={`DDR_BUS_${byte}`}
-            routingPhaseIndex={phaseIndex}
-            pcbAllowedLayers={source.signalLayers}
+            routingPhaseIndex={phaseIndex + 1}
+            pcbAllowedLayers={source.signalLayers?.filter(
+              (layer) => layer !== "inner1",
+            )}
             connections={routableNets
               .filter((net) => net.group === byte)
               .map((net) => net.path[0])}
