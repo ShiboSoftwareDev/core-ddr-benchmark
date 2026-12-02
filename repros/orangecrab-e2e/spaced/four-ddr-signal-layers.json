@@ -1,0 +1,174 @@
+{
+  "board": "OrangeCrab r0.2.1, spaced peripheral layout",
+  "run": "Full spaced board TSX rendered from empty copper. DDR uses top, inner2, inner4 and bottom. Ground, RAM_VDD and RAM_VDDQ are fully connected after the final pour.",
+  "publishedTscircuit": "0.0.3306",
+  "connectedNets": 136,
+  "routableNets": 152,
+  "components": 163,
+  "padsAndHoles": 893,
+  "namedNets": 170,
+  "ddrSignalsConnected": 50,
+  "ddrConstraints": [
+    {
+      "name": "DDR3_CTRL_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 2.0000000375830496e-06,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS0_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.8600004142135607,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS1_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.8599979999899965,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte0 DQ/DM to DQS (\u00a79.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.1500007071532394,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS0 pair (\u00a79.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 3.998934516857844e-11,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte1 DQ/DM to DQS (\u00a79.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.1499982928896895,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS1 pair (\u00a79.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 7.105427357601002e-15,
+      "status": "met"
+    },
+    {
+      "name": "U4 clock pair (\u00a79.11)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 0.11399900000998997,
+      "status": "met"
+    },
+    {
+      "name": "U4 inter-byte DQS (\u00a79.9)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": 0.2900002929396859,
+      "status": "met"
+    },
+    {
+      "name": "U4 address/command to CK (\u00a79.10)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": 2.420001000010025,
+      "status": "met"
+    }
+  ],
+  "pcbTraces": 646,
+  "pcbVias": 539,
+  "pouredRegions": 237,
+  "publishedChecks": {
+    "pcb_port_not_connected_error": 45,
+    "pcb_trace_error": 70,
+    "traceThicknessErrors": 0
+  },
+  "physicalFindings": {
+    "boardEdge": 0,
+    "runtime": 0,
+    "routing": 0,
+    "overlap": 0,
+    "padTrace": 0,
+    "viaTrace": 0,
+    "viaPad": 0,
+    "viaSpacing": 0,
+    "contiguous": 35,
+    "viaInPad": 0,
+    "holeTrace": 0
+  },
+  "remainingNets": [
+    {
+      "name": "SPI_CONFIG_SS",
+      "members": 3
+    },
+    {
+      "name": "JTAG_TDI",
+      "members": 2
+    },
+    {
+      "name": "REF_CLK",
+      "members": 2
+    },
+    {
+      "name": "P1.1V",
+      "members": 30
+    },
+    {
+      "name": "P3.3V",
+      "members": 37
+    },
+    {
+      "name": "Net-(R11-Pad2)",
+      "members": 2
+    },
+    {
+      "name": "ECP5_VREF",
+      "members": 15
+    },
+    {
+      "name": "P2.5V",
+      "members": 12
+    },
+    {
+      "name": "IO_11",
+      "members": 2
+    },
+    {
+      "name": "IO_10",
+      "members": 2
+    },
+    {
+      "name": "IO_0",
+      "members": 2
+    },
+    {
+      "name": "P1.35V",
+      "members": 27
+    },
+    {
+      "name": "IO_A2",
+      "members": 2
+    },
+    {
+      "name": "IO_A3",
+      "members": 2
+    },
+    {
+      "name": "Net-(R32-Pad2)",
+      "members": 3
+    },
+    {
+      "name": "/IO/A2",
+      "members": 3
+    }
+  ],
+  "signalLayers": [
+    "top",
+    "inner2",
+    "inner4",
+    "bottom"
+  ],
+  "firstRoutingEvent": {
+    "traces": 0,
+    "vias": 0,
+    "preloaded": 0
+  },
+  "groundTerminalsAfterFinalPour": [
+    254
+  ]
+}
