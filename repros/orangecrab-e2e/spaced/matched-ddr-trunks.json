@@ -1,0 +1,91 @@
+{
+  "board": "Full OrangeCrab r0.2.1 with spaced peripherals",
+  "tscircuit": "0.0.3306",
+  "checkpoint": "Captured, consecutive native address/clock and data solver stages with the ground and two DRAM zone declarations. The second stage preserved the output of the first. The full-board clock termination branches, ground drops, and ordinary signals are still outstanding. This study used an experimental bus solver and 0.121 mm clock traces; the netlist nominal clock width is 0.0889 mm.",
+  "components": 163,
+  "pads": 893,
+  "nets": 170,
+  "routableNets": 152,
+  "connectedNets": 47,
+  "pcbTraces": 49,
+  "vias": 80,
+  "copperPours": 3,
+  "findings": {
+    "routing": 0,
+    "overlap": 0,
+    "padTrace": 0,
+    "viaTrace": 0,
+    "viaPad": 0,
+    "viaSpacing": 0,
+    "contiguous": 0,
+    "viaInPad": 0,
+    "holeTrace": 0
+  },
+  "completeNetTiming": {
+    "met": 8,
+    "exceeded": 0,
+    "incomplete": 2
+  },
+  "fpgaToDramTiming": [
+    {
+      "name": "DDR3_CTRL_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 1.7071032374360584e-06,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS0_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.880000000010007,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS1_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.8799987070703317,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte0 DQ/DM to DQS (§9.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.1500010000100076,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS0 pair (§9.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 0,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte1 DQ/DM to DQS (§9.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.1499989999970737,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS1 pair (§9.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 0,
+      "status": "met"
+    },
+    {
+      "name": "U4 clock pair (§9.11)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 0.11400070710029908,
+      "status": "met"
+    },
+    {
+      "name": "U4 inter-byte DQS (§9.9)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": 0.2700010000000006,
+      "status": "met"
+    },
+    {
+      "name": "U4 address/command to CK (§9.10)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": 2.420001414213548,
+      "status": "met"
+    }
+  ]
+}
