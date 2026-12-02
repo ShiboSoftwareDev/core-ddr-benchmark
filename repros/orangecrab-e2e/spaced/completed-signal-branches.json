@@ -1,0 +1,133 @@
+{
+  "board": "OrangeCrab r0.2.1, spaced peripheral layout",
+  "run": "Replay of native phase inputs from the full TSX. The router uses the source width rules to connect two more signal nets. Seven power nets remain incomplete and three open trace endpoints remain with the pour-endpoint check from PR 608.",
+  "publishedTscircuit": "0.0.3306",
+  "connectedNets": 145,
+  "routableNets": 152,
+  "components": 163,
+  "padsAndHoles": 893,
+  "namedNets": 170,
+  "ddrSignalsConnected": 50,
+  "ddrConstraints": [
+    {
+      "name": "DDR3_CTRL_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 1.9999999949504854e-06,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS0_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.8800000000300088,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS1_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.8799992928967697,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte0 DQ/DM to DQS (\u00a79.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.150001000010004,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS0 pair (\u00a79.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 0,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte1 DQ/DM to DQS (\u00a79.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.1499992928867648,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS1 pair (\u00a79.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 2.000533072532562e-11,
+      "status": "met"
+    },
+    {
+      "name": "U4 clock pair (\u00a79.11)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 0.1340000000000039,
+      "status": "met"
+    },
+    {
+      "name": "U4 inter-byte DQS (\u00a79.9)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": 0.2700010000000006,
+      "status": "met"
+    },
+    {
+      "name": "U4 address/command to CK (\u00a79.10)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": 2.4200017071103055,
+      "status": "met"
+    }
+  ],
+  "pcbTraces": 635,
+  "pcbVias": 494,
+  "pouredRegions": 551,
+  "publishedChecks": {
+    "pcb_port_not_connected_error": 44,
+    "pcb_copper_pour_isolated_warning": 337,
+    "pcb_trace_error": 26,
+    "traceThicknessErrors": 0
+  },
+  "physicalFindings": {
+    "boardEdge": 0,
+    "runtime": 0,
+    "routing": 0,
+    "overlap": 0,
+    "padTrace": 0,
+    "viaTrace": 0,
+    "viaPad": 0,
+    "viaSpacing": 0,
+    "contiguous": 23,
+    "viaInPad": 0,
+    "holeTrace": 0
+  },
+  "remainingNets": [
+    {
+      "name": "GND",
+      "members": 254
+    },
+    {
+      "name": "P1.1V",
+      "members": 30
+    },
+    {
+      "name": "P3.3V",
+      "members": 37
+    },
+    {
+      "name": "P2.5V",
+      "members": 12
+    },
+    {
+      "name": "P1.35V",
+      "members": 27
+    },
+    {
+      "name": "/DRAM/RAM_VDD",
+      "members": 16
+    },
+    {
+      "name": "/DRAM/RAM_VDDQ",
+      "members": 16
+    }
+  ],
+  "signalLayers": [
+    "top",
+    "inner2",
+    "inner3",
+    "inner4",
+    "bottom"
+  ],
+  "traceContiguityFindingsWithChecks608": 3
+}
