@@ -1,0 +1,160 @@
+{
+  "board": "OrangeCrab r0.2.1, complete board with spaced peripherals",
+  "fixture": "329e2e380bcf04fe30e24877d0e56623d38f7585",
+  "publishedTscircuit": "0.0.3306",
+  "fanoutSolver": "9e72740ca05a9d29cccccaa6365b88765c7495b9",
+  "corePourFix": "6f2ba1dd8c247bc7e07123092e95f6ea2caf5f30",
+  "source": "Cold TSX renders of the complete 6-layer component and netlist fixture with the original split DRAM zones and ten timing rules. The pins, traces and vias came from tscircuit. Both captures stopped in the second DRAM rail phase.",
+  "before": {
+    "firstCopper": {
+      "traces": 0,
+      "vias": 0,
+      "preloaded": 0
+    },
+    "components": 163,
+    "pads": 893,
+    "nets": 170,
+    "routableNets": 152,
+    "connectedNets": 23,
+    "pcbTraces": 290,
+    "vias": 239,
+    "copperPours": 3,
+    "geometryErrors": [],
+    "membershipErrors": [],
+    "findings": {
+      "routing": 1,
+      "overlap": 0,
+      "padTrace": 0,
+      "viaTrace": 0,
+      "viaPad": 0,
+      "viaSpacing": 0,
+      "contiguous": 0,
+      "viaInPad": 0,
+      "holeTrace": 0
+    },
+    "groundPinsOnPlane": 254,
+    "dramVddPinsOnPlane": 15,
+    "ddr": {
+      "connectedDdrNets": 22,
+      "totalDdrNets": 50,
+      "counts": {
+        "met": 7,
+        "exceeded": 0,
+        "incomplete": 3
+      }
+    },
+    "stoppedAt": "dram_vddq",
+    "fanoutBest": {
+      "connected": 13,
+      "requested": 16
+    },
+    "traceAndViaGeometrySha256": "8d9b684d9a5cb91d5cfe1196d7aec64c86ba7c96114f30a54326bf2564276fa8"
+  },
+  "after": {
+    "firstCopper": {
+      "traces": 0,
+      "vias": 0,
+      "preloaded": 0
+    },
+    "components": 163,
+    "pads": 893,
+    "nets": 170,
+    "routableNets": 152,
+    "connectedNets": 24,
+    "pcbTraces": 290,
+    "vias": 239,
+    "copperPours": 4,
+    "geometryErrors": [],
+    "membershipErrors": [],
+    "findings": {
+      "routing": 1,
+      "overlap": 0,
+      "padTrace": 0,
+      "viaTrace": 0,
+      "viaPad": 0,
+      "viaSpacing": 0,
+      "contiguous": 0,
+      "viaInPad": 0,
+      "holeTrace": 0
+    },
+    "groundPinsOnPlane": 254,
+    "dramVddPinsOnPlane": 16,
+    "ddr": {
+      "connectedDdrNets": 22,
+      "totalDdrNets": 50,
+      "counts": {
+        "met": 7,
+        "exceeded": 0,
+        "incomplete": 3
+      }
+    },
+    "stoppedAt": "dram_vddq",
+    "fanoutBest": {
+      "connected": 13,
+      "requested": 16
+    },
+    "traceAndViaGeometrySha256": "8d9b684d9a5cb91d5cfe1196d7aec64c86ba7c96114f30a54326bf2564276fa8"
+  },
+  "constraints": [
+    {
+      "name": "DDR3_CTRL_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": null,
+      "status": "incomplete"
+    },
+    {
+      "name": "DDR3_DQS0_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.9999990101878815,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS1_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.9999990104863201,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte0 DQ/DM to DQS (\u00a79.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.270000009987914,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS0 pair (\u00a79.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 4.000568765150092e-10,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte1 DQ/DM to DQS (\u00a79.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.2700000098869673,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS1 pair (\u00a79.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 6.714628852932947e-13,
+      "status": "met"
+    },
+    {
+      "name": "U4 clock pair (\u00a79.11)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": null,
+      "status": "incomplete"
+    },
+    {
+      "name": "U4 inter-byte DQS (\u00a79.9)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": 0.270000999800704,
+      "status": "met"
+    },
+    {
+      "name": "U4 address/command to CK (\u00a79.10)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": null,
+      "status": "incomplete"
+    }
+  ]
+}
