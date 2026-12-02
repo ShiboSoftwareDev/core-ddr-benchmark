@@ -1,0 +1,83 @@
+{
+  "board": "OrangeCrab r0.2.1 with spaced peripherals",
+  "method": "Routing-stage replay using automatic net and copper-island replanning, followed by a fresh fill of all 34 declared zones.",
+  "assessment": {
+    "id": "reviewed-spaced",
+    "components": 163,
+    "expectedComponents": 163,
+    "pads": 893,
+    "expectedPads": 893,
+    "nets": 170,
+    "expectedNets": 170,
+    "routableNets": 152,
+    "connectedNets": 143,
+    "pcbTraces": 622,
+    "vias": 554,
+    "copperPours": 466,
+    "geometryErrors": [],
+    "membershipErrors": [],
+    "missingCopper": [
+      {
+        "name": "SPI_CONFIG_SS",
+        "members": 3
+      },
+      {
+        "name": "SPI_CONFIG_MISO",
+        "members": 2
+      },
+      {
+        "name": "P3.3V",
+        "members": 37
+      },
+      {
+        "name": "ECP5_VREF",
+        "members": 15
+      },
+      {
+        "name": "IO_11",
+        "members": 2
+      },
+      {
+        "name": "IO_10",
+        "members": 2
+      },
+      {
+        "name": "IO_A0",
+        "members": 2
+      },
+      {
+        "name": "IO_A3",
+        "members": 2
+      },
+      {
+        "name": "/IO/A2",
+        "members": 3
+      }
+    ],
+    "findings": {
+      "boardEdge": 0,
+      "runtime": 0,
+      "routing": 0,
+      "overlap": 0,
+      "padTrace": 0,
+      "viaTrace": 0,
+      "viaPad": 0,
+      "viaSpacing": 0,
+      "contiguous": 0,
+      "viaInPad": 0,
+      "holeTrace": 0
+    },
+    "connectivityPolicy": "Native port continuity through traces, physical via spans and actual same-net pour/pad polygons, including holes and separate islands. Declared zone intent and fanout stubs alone do not count as complete nets."
+  },
+  "nativeChecks": {
+    "pcb_port_not_connected_error": 38,
+    "pcb_copper_pour_isolated_warning": 226,
+    "traceThicknessErrors": 0
+  },
+  "ddrNets": 50,
+  "skewChecks": {
+    "met": 10,
+    "exceeded": 0,
+    "incomplete": 0
+  }
+}
