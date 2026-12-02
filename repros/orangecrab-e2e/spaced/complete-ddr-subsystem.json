@@ -1,0 +1,95 @@
+{
+  "board": "OrangeCrab r0.2.1, complete 163-footprint spaced placement",
+  "publishedTscircuit": "0.0.3306",
+  "checkpoint": "Automatically routed DDR subsystem on the full footprint and netlist placement. Captured native solver stages used the ground and two DRAM plane declarations, four available signal layers and 0.121 mm timed traces. A cold run at the declared per-net widths and a run with all original planes are separate measurements. The remaining 102 board nets have no completed connections in this snapshot.",
+  "busSolverBase": "tscircuit/bus-lanes-solver#238 (dea49a9b6fe56a3780b6aaca0a6f8b42bcdae4b4), with local changes to corridor selection and overlapping skew targets",
+  "firstStage": "49 point-to-point clock, command/address and data connections",
+  "secondStage": "Two termination branches and reset, with the previous 49 routes held fixed",
+  "components": 163,
+  "pads": 893,
+  "nets": 170,
+  "routableNets": 152,
+  "connectedNets": 50,
+  "pcbTraces": 52,
+  "vias": 87,
+  "copperPours": 3,
+  "findings": {
+    "routing": 0,
+    "overlap": 0,
+    "padTrace": 0,
+    "viaTrace": 0,
+    "viaPad": 0,
+    "viaSpacing": 0,
+    "contiguous": 0,
+    "viaInPad": 0,
+    "holeTrace": 0
+  },
+  "connectedDdrNets": 50,
+  "timing": {
+    "met": 10,
+    "exceeded": 0,
+    "incomplete": 0
+  },
+  "constraints": [
+    {
+      "name": "DDR3_CTRL_LM1.0",
+      "actualSkewMm": 1.9999999807396307e-06,
+      "maxLengthSkew": 1,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS0_LM1.0",
+      "actualSkewMm": 0.8600011213167988,
+      "maxLengthSkew": 1,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS1_LM1.0",
+      "actualSkewMm": 0.8600004142235527,
+      "maxLengthSkew": 1,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte0 DQ/DM to DQS (§9.2)",
+      "actualSkewMm": 1.1500007071132572,
+      "maxLengthSkew": 1.27,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS0 pair (§9.7)",
+      "actualSkewMm": 7.105427357601002e-15,
+      "maxLengthSkew": 0.254,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte1 DQ/DM to DQS (§9.2)",
+      "actualSkewMm": 1.149999999999995,
+      "maxLengthSkew": 1.27,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS1 pair (§9.7)",
+      "actualSkewMm": 9.999899894808095e-07,
+      "maxLengthSkew": 0.254,
+      "status": "met"
+    },
+    {
+      "name": "U4 clock pair (§9.11)",
+      "actualSkewMm": 0.11399999999000698,
+      "maxLengthSkew": 0.254,
+      "status": "met"
+    },
+    {
+      "name": "U4 inter-byte DQS (§9.9)",
+      "actualSkewMm": 0.29000058578644783,
+      "maxLengthSkew": 2.54,
+      "status": "met"
+    },
+    {
+      "name": "U4 address/command to CK (§9.10)",
+      "actualSkewMm": 2.420000999999985,
+      "maxLengthSkew": 2.54,
+      "status": "met"
+    }
+  ]
+}
