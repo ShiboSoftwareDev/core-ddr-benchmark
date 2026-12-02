@@ -1,0 +1,249 @@
+{
+  "board": "OrangeCrab r0.2.1, spaced peripheral layout",
+  "description": "Cold TSX build with all original copper zones. The first two stages routed the two packages, both termination branches and reset. The native fanout stage then failed to escape 25 surface ground pads.",
+  "publishedTscircuit": "0.0.3306",
+  "components": 163,
+  "physicalPadsAndHoles": 893,
+  "namedNets": 170,
+  "routableNets": 152,
+  "connectedNets": 53,
+  "routedTraces": 52,
+  "vias": 97,
+  "declaredZones": 34,
+  "generatedPourIslands": 158,
+  "ddrConnected": 50,
+  "ddrLimits": {
+    "met": 10,
+    "exceeded": 0,
+    "incomplete": 0
+  },
+  "signalLayers": [
+    "bottom",
+    "inner2",
+    "top"
+  ],
+  "constraints": [
+    {
+      "name": "DDR3_CTRL_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.879998999999998,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS0_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.880001,
+      "status": "met"
+    },
+    {
+      "name": "DDR3_DQS1_LM1.0",
+      "maxLengthSkew": 1,
+      "actualSkewMm": 0.8800009999999752,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte0 DQ/DM to DQS (§9.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.1500017071173936,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS0 pair (§9.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 7.071073859776789e-07,
+      "status": "met"
+    },
+    {
+      "name": "U4 byte1 DQ/DM to DQS (§9.2)",
+      "maxLengthSkew": 1.27,
+      "actualSkewMm": 1.1499999999999915,
+      "status": "met"
+    },
+    {
+      "name": "U4 DQS1 pair (§9.7)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 1.0658141036401503e-14,
+      "status": "met"
+    },
+    {
+      "name": "U4 clock pair (§9.11)",
+      "maxLengthSkew": 0.254,
+      "actualSkewMm": 1.4142135604799932e-06,
+      "status": "met"
+    },
+    {
+      "name": "U4 inter-byte DQS (§9.9)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": 0.2700007071174042,
+      "status": "met"
+    },
+    {
+      "name": "U4 address/command to CK (§9.10)",
+      "maxLengthSkew": 2.54,
+      "actualSkewMm": 2.4199997071032513,
+      "status": "met"
+    }
+  ],
+  "physicalAudit": {
+    "boardEdge": 0,
+    "runtime": 0,
+    "routing": 1,
+    "overlap": 0,
+    "padTrace": 0,
+    "viaTrace": 0,
+    "viaPad": 0,
+    "viaSpacing": 0,
+    "contiguous": 0,
+    "viaInPad": 0,
+    "holeTrace": 0
+  },
+  "coreRoutingChecks": {
+    "pcb_port_not_connected_error": 670,
+    "pcb_bus_length_skew_error": 2,
+    "pcb_copper_pour_isolated_warning": 68,
+    "traceThicknessErrors": 0
+  },
+  "missingNets": [
+    "GND",
+    "SPI_CONFIG_SS",
+    "SPI_CONFIG_SCK",
+    "SPI_CONFIG_MISO",
+    "SPI_CONFIG_MOSI",
+    "QSPI_D2",
+    "QSPI_D3",
+    "FPGA_RESET",
+    "JTAG_TDI",
+    "JTAG_TCK",
+    "JTAG_TMS",
+    "JTAG_TDO",
+    "REF_CLK",
+    "P1.1V",
+    "P3.3V",
+    "Net-(R12-Pad2)",
+    "Net-(R9-Pad2)",
+    "Net-(R10-Pad2)",
+    "Net-(R11-Pad2)",
+    "VSYS",
+    "ECP5_VREF",
+    "P2.5V",
+    "Net-(D2-Pad2)",
+    "IO_SCL",
+    "IO_SDA",
+    "IO_5",
+    "IO_6",
+    "IO_9",
+    "IO_12",
+    "IO_11",
+    "IO_10",
+    "IO_13",
+    "EN",
+    "IO_1",
+    "IO_0",
+    "IO_MISO",
+    "IO_MOSI",
+    "IO_SCK",
+    "Net-(D2-Pad3)",
+    "Net-(R7-Pad1)",
+    "Net-(R8-Pad1)",
+    "PUSB_VBUS",
+    "USB_PULLUP",
+    "SD0_DAT0",
+    "SD0_DAT2",
+    "SD0_DAT1",
+    "SD0_DAT3",
+    "SD0_CMD",
+    "SD0_CLK",
+    "SD0_CD",
+    "LED_B",
+    "LED_G",
+    "LED_R",
+    "Net-(D1-Pad2)",
+    "Net-(D1-Pad3)",
+    "Net-(D1-Pad4)",
+    "VBATT",
+    "EXT_PLL+",
+    "EXT_PLL-",
+    "USB_D-",
+    "USB_D+",
+    "Net-(R26-Pad2)",
+    "P1.35V",
+    "USER_BUTTON",
+    "ADC_CTRL0",
+    "ADC_SENSE_LO",
+    "ADC_SENSE_HI",
+    "ADC_CTRL1",
+    "ADC_MUX2",
+    "ADC_MUX3",
+    "ADC_MUX1",
+    "ADC_MUX0",
+    "Net-(C29-Pad2)",
+    "IO_A5",
+    "IO_A2",
+    "IO_A1",
+    "IO_A0",
+    "IO_A3",
+    "IO_A4",
+    "Net-(R32-Pad2)",
+    "Net-(C5-Pad1)",
+    "Net-(C10-Pad1)",
+    "Net-(C18-Pad1)",
+    "Net-(J3-PadB5)",
+    "Net-(J3-PadA5)",
+    "Net-(C27-Pad1)",
+    "Net-(R44-Pad1)",
+    "/DRAM/RAM_VDD",
+    "/DRAM/RAM_VDDQ",
+    "/IO/AREF",
+    "/IO/A2",
+    "/IO/A1",
+    "/IO/A0",
+    "/IO/A3",
+    "/IO/A4",
+    "/IO/A5",
+    "/IO/_USB_D_N",
+    "/IO/_USB_D_P",
+    "/DRAM/RAM_ZQ"
+  ],
+  "firstCopper": {
+    "traces": 0,
+    "vias": 0,
+    "preloaded": 0
+  },
+  "coldRunMs": 289017,
+  "phases": [
+    {
+      "name": "timed_ddr",
+      "solver": "bus_lanes",
+      "connections": 49,
+      "obstacles": 1995,
+      "preloaded": 0,
+      "outputTraces": 49
+    },
+    {
+      "name": "clock_terminations",
+      "solver": "bus_lanes",
+      "connections": 3,
+      "obstacles": 1995,
+      "preloaded": 49,
+      "outputTraces": 52
+    },
+    {
+      "name": "ground",
+      "solver": "fanout",
+      "connections": 252,
+      "obstacles": 1995,
+      "preloaded": 52
+    }
+  ],
+  "nativeFanout": {
+    "groundSurfacePads": 252,
+    "escaped": 227
+  },
+  "nativeSkewCheck": {
+    "publishedChecksReports": 2,
+    "reason": "The published skew-only check adds 1.6 mm per via to the signal length. The RAM clock routes differ by two vias.",
+    "checksPr": "https://github.com/tscircuit/checks/pull/603",
+    "checksCommit": "5ab32ab6438c3837ad539610895c567e76a5ecbd",
+    "padToPadSkewErrors": 0
+  }
+}

@@ -1,7 +1,7 @@
 {
   "board": "OrangeCrab r0.2.1, complete 163-footprint spaced placement",
   "publishedTscircuit": "0.0.3306",
-  "checkpoint": "Cold TSX run on the complete placed board. Fanout, bus lanes and local autorouting were enabled. The two DDR phases finished at the declared trace widths. The next ground phase rejected an incomplete attempt. The SVG uses those exact routed traces and vias with the fixture\u2019s corrected 0.2 mm board-edge clearance.",
+  "checkpoint": "The TSX started with empty copper and the 0.2 mm board-edge clearance. Fanout, bus lanes and local autorouting were enabled. Both DDR phases finished at the declared trace widths. The next ground phase rejected an incomplete attempt.",
   "busSolverBase": "tscircuit/bus-lanes-solver#238 (dea49a9b6fe56a3780b6aaca0a6f8b42bcdae4b4), with local changes to corridor selection and overlapping skew targets",
   "firstStage": "49 point-to-point clock, command/address and data connections",
   "secondStage": "Two termination branches and reset, with the previous 49 routes held fixed",
@@ -16,7 +16,7 @@
   "findings": {
     "boardEdge": 0,
     "runtime": 0,
-    "routing": 0,
+    "routing": 1,
     "overlap": 0,
     "padTrace": 0,
     "viaTrace": 0,
@@ -125,7 +125,7 @@
       "preloaded": 52
     }
   ],
-  "coldRunMs": 1425975,
+  "coldRunMs": 1218057,
   "timedSignalsByWidthMm": {
     "0.0889": 2,
     "0.089": 22,
@@ -143,5 +143,5 @@
     "pcb_copper_pour_isolated_warning": 2,
     "traceThicknessErrors": 0
   },
-  "coldRunPrintedBoardEdgeMarginMm": 0.089
+  "coldRunPrintedBoardEdgeMarginMm": 0.2
 }
