@@ -1,7 +1,7 @@
 {
   "board": "OrangeCrab r0.2.1, complete 163-footprint spaced placement",
   "publishedTscircuit": "0.0.3306",
-  "checkpoint": "Automatically routed DDR subsystem on the full footprint and netlist placement. Captured native solver stages used the ground and two DRAM plane declarations, four available signal layers and 0.121 mm timed traces. A cold run at the declared per-net widths and a run with all original planes are separate measurements. The remaining 102 board nets have no completed connections in this snapshot.",
+  "checkpoint": "Cold TSX run on the complete placed board. Fanout, bus lanes and local autorouting were enabled. The two DDR phases finished at the declared trace widths. The next ground phase rejected an incomplete attempt. The SVG uses those exact routed traces and vias with the fixture\u2019s corrected 0.2 mm board-edge clearance.",
   "busSolverBase": "tscircuit/bus-lanes-solver#238 (dea49a9b6fe56a3780b6aaca0a6f8b42bcdae4b4), with local changes to corridor selection and overlapping skew targets",
   "firstStage": "49 point-to-point clock, command/address and data connections",
   "secondStage": "Two termination branches and reset, with the previous 49 routes held fixed",
@@ -52,47 +52,96 @@
       "status": "met"
     },
     {
-      "name": "U4 byte0 DQ/DM to DQS (§9.2)",
+      "name": "U4 byte0 DQ/DM to DQS (\u00a79.2)",
       "actualSkewMm": 1.1500007071132572,
       "maxLengthSkew": 1.27,
       "status": "met"
     },
     {
-      "name": "U4 DQS0 pair (§9.7)",
+      "name": "U4 DQS0 pair (\u00a79.7)",
       "actualSkewMm": 7.105427357601002e-15,
       "maxLengthSkew": 0.254,
       "status": "met"
     },
     {
-      "name": "U4 byte1 DQ/DM to DQS (§9.2)",
+      "name": "U4 byte1 DQ/DM to DQS (\u00a79.2)",
       "actualSkewMm": 1.149999999999995,
       "maxLengthSkew": 1.27,
       "status": "met"
     },
     {
-      "name": "U4 DQS1 pair (§9.7)",
+      "name": "U4 DQS1 pair (\u00a79.7)",
       "actualSkewMm": 9.999899894808095e-07,
       "maxLengthSkew": 0.254,
       "status": "met"
     },
     {
-      "name": "U4 clock pair (§9.11)",
+      "name": "U4 clock pair (\u00a79.11)",
       "actualSkewMm": 0.11399999999000698,
       "maxLengthSkew": 0.254,
       "status": "met"
     },
     {
-      "name": "U4 inter-byte DQS (§9.9)",
+      "name": "U4 inter-byte DQS (\u00a79.9)",
       "actualSkewMm": 0.29000058578644783,
       "maxLengthSkew": 2.54,
       "status": "met"
     },
     {
-      "name": "U4 address/command to CK (§9.10)",
+      "name": "U4 address/command to CK (\u00a79.10)",
       "actualSkewMm": 2.420000999999985,
       "maxLengthSkew": 2.54,
       "status": "met"
     }
   ],
-  "boardEdgeMarginMm": 0.2
+  "boardEdgeMarginMm": 0.2,
+  "firstCopper": {
+    "traces": 0,
+    "vias": 0,
+    "preloaded": 0
+  },
+  "coldRunPhases": [
+    {
+      "name": "timed_ddr",
+      "solver": "bus_lanes",
+      "connections": 49,
+      "obstacles": 1295,
+      "preloaded": 0,
+      "outputTraces": 49
+    },
+    {
+      "name": "clock_terminations",
+      "solver": "bus_lanes",
+      "connections": 3,
+      "obstacles": 1295,
+      "preloaded": 49,
+      "outputTraces": 52
+    },
+    {
+      "name": "ground",
+      "solver": "fanout",
+      "connections": 252,
+      "obstacles": 1295,
+      "preloaded": 52
+    }
+  ],
+  "coldRunMs": 1425975,
+  "timedSignalsByWidthMm": {
+    "0.0889": 2,
+    "0.089": 22,
+    "0.121": 25
+  },
+  "signalLayers": [
+    "top",
+    "inner2",
+    "inner4",
+    "bottom"
+  ],
+  "planeScope": "The ground and two DRAM planes. The routing study with all 34 original planes is separate.",
+  "independentCoreChecks": {
+    "pcb_port_not_connected_error": 676,
+    "pcb_copper_pour_isolated_warning": 2,
+    "traceThicknessErrors": 0
+  },
+  "coldRunPrintedBoardEdgeMarginMm": 0.089
 }
