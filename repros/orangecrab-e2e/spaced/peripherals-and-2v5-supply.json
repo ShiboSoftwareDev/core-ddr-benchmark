@@ -1,0 +1,72 @@
+{
+  "board": "OrangeCrab r0.2.1, spaced peripheral layout",
+  "method": "Replayed the full-board TSX routing stages, rerouted supply branches and refilled all 34 source zones. The board contains no hand-routed traces.",
+  "assessment": {
+    "id": "reviewed-spaced",
+    "components": 163,
+    "expectedComponents": 163,
+    "pads": 893,
+    "expectedPads": 893,
+    "nets": 170,
+    "expectedNets": 170,
+    "routableNets": 152,
+    "connectedNets": 146,
+    "pcbTraces": 625,
+    "vias": 488,
+    "copperPours": 547,
+    "geometryErrors": [],
+    "membershipErrors": [],
+    "missingCopper": [
+      {
+        "name": "GND",
+        "members": 254
+      },
+      {
+        "name": "P1.1V",
+        "members": 30
+      },
+      {
+        "name": "P3.3V",
+        "members": 37
+      },
+      {
+        "name": "P1.35V",
+        "members": 27
+      },
+      {
+        "name": "/DRAM/RAM_VDD",
+        "members": 16
+      },
+      {
+        "name": "/DRAM/RAM_VDDQ",
+        "members": 16
+      }
+    ],
+    "findings": {
+      "boardEdge": 0,
+      "runtime": 0,
+      "routing": 0,
+      "overlap": 0,
+      "padTrace": 0,
+      "viaTrace": 0,
+      "viaPad": 0,
+      "viaSpacing": 0,
+      "contiguous": 12,
+      "viaInPad": 0,
+      "holeTrace": 0
+    },
+    "connectivityPolicy": "Native port continuity through traces, physical via spans and actual same-net pour/pad polygons, including holes and separate islands. Declared zone intent and fanout stubs alone do not count as complete nets."
+  },
+  "ddrConnected": 50,
+  "ddrChecks": {
+    "met": 10,
+    "exceeded": 0,
+    "incomplete": 0
+  },
+  "nativeChecks": {
+    "pcb_port_not_connected_error": 51,
+    "pcb_copper_pour_isolated_warning": 332,
+    "pcb_trace_error": 12,
+    "traceThicknessErrors": 0
+  }
+}
