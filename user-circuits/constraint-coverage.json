@@ -1,0 +1,590 @@
+{
+	"h3": [
+		{
+			"requirement": "DU1 byte0 DQ to DQS (Allwinner)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "DU1 DQS0 pair (Allwinner)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "DU1 byte1 DQ to DQS (Allwinner)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "DU1 DQS1 pair (Allwinner)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "DU1 clock pair (Allwinner)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "DU1 DQS to CK (Allwinner)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "DU1 address/command to CK (Allwinner)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "DU1 byte0 DM to DQS (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "DU1 byte1 DM to DQS (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		}
+	],
+	"a64": [
+		{
+			"requirement": "U2 DQS0 physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U2 DQS1 physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U2 clock physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U3 DQS0 physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U3 DQS1 physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U2/U3 clock branch matching (Allwinner)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U2/U3 address/command branch matching (Allwinner)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U2 byte0 DQ/DM to DQS (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U2 DQS0 pair (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U2 byte1 DQ/DM to DQS (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U2 DQS1 pair (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U2 clock pair (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U2 address/command to CK (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U3 byte0 DQ/DM to DQS (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U3 DQS0 pair (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U3 byte1 DQ/DM to DQS (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U3 DQS1 pair (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U3 clock pair (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U3 address/command to CK (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		}
+	],
+	"stmp157": [
+		{
+			"requirement": "U2 DQS0 physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U2 DQS1 physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U2 clock physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U3 DQS0 physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U3 DQS1 physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		}
+	],
+	"orangecrab": [
+		{
+			"requirement": "DDR3_CTRL_LM1.0",
+			"handling": "bus",
+			"reason": "Public property is inclusive; original strict rule is still checked independently, without an epsilon target adjustment"
+		},
+		{
+			"requirement": "DDR3_DQS0_LM1.0",
+			"handling": "bus",
+			"reason": "Public property is inclusive; original strict rule is still checked independently, without an epsilon target adjustment"
+		},
+		{
+			"requirement": "DDR3_DQS1_LM1.0",
+			"handling": "bus",
+			"reason": "Public property is inclusive; original strict rule is still checked independently, without an epsilon target adjustment"
+		},
+		{
+			"requirement": "U4 byte0 DQ/DM to DQS (\u00a79.2)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U4 DQS0 pair (\u00a79.7)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U4 byte1 DQ/DM to DQS (\u00a79.2)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U4 DQS1 pair (\u00a79.7)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U4 clock pair (\u00a79.11)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U4 inter-byte DQS (\u00a79.9)",
+			"handling": "bus"
+		},
+		{
+			"requirement": "U4 address/command to CK (\u00a79.10)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		}
+	],
+	"a13": [
+		{
+			"requirement": "U200 DQS0 physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U200 DQS1 physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U200 clock physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "Saved length target 1",
+			"handling": "bus"
+		},
+		{
+			"requirement": "U200 byte0 DQ/DM to DQS (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U200 DQS0 pair (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U200 byte1 DQ/DM to DQS (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U200 DQS1 pair (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U200 clock pair (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U200 address/command to CK (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		}
+	],
+	"h616": [
+		{
+			"requirement": "U2 DQS0 physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U2 DQS1 physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "U2 clock physical pair",
+			"handling": "differentialpair_default",
+			"reason": "Physical pair declared without an invented timing limit; Core's ordinary omitted-property behavior applies"
+		},
+		{
+			"requirement": "ADDR_LEN",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "L_BYTE_LANE_LEN",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "H_BYTE_LANE_LEN",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "INTER_CLASS_1",
+			"handling": "assessment_only",
+			"reason": "source severity is not error"
+		},
+		{
+			"requirement": "INTER_CLASS_2",
+			"handling": "assessment_only",
+			"reason": "source severity is not error"
+		},
+		{
+			"requirement": "INTER_CLASS_3",
+			"handling": "assessment_only",
+			"reason": "source severity is not error"
+		},
+		{
+			"requirement": "U2 byte0 DQ/DM to DQS (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U2 DQS0 pair (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U2 byte1 DQ/DM to DQS (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U2 DQS1 pair (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U2 clock pair (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U2 address/command to CK (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		}
+	],
+	"butterstick": [
+		{
+			"requirement": "U11 byte0 DQ/DM to DQS (\u00a79.2)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U11 DQS0 pair (\u00a79.7)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U11 byte1 DQ/DM to DQS (\u00a79.2)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U11 DQS1 pair (\u00a79.7)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U11 clock pair (\u00a79.11)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U11 inter-byte DQS (\u00a79.9)",
+			"handling": "bus"
+		},
+		{
+			"requirement": "U11 address/command to CK (\u00a79.10)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U12 byte0 DQ/DM to DQS (\u00a79.2)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U12 DQS0 pair (\u00a79.7)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U12 byte1 DQ/DM to DQS (\u00a79.2)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U12 DQS1 pair (\u00a79.7)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U12 clock pair (\u00a79.11)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U12 inter-byte DQS (\u00a79.9)",
+			"handling": "bus"
+		},
+		{
+			"requirement": "U12 address/command to CK (\u00a79.10)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		}
+	],
+	"glider": [
+		{
+			"requirement": "U12 DQS0 pair (UG388)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U12 DQS1 pair (UG388)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U12 clock pair (UG388)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		}
+	],
+	"imx6": [
+		{
+			"requirement": "Length DDR BANK 0",
+			"handling": "assessment_only",
+			"reason": "source severity is not error"
+		},
+		{
+			"requirement": "Length DDR BANK 1",
+			"handling": "assessment_only",
+			"reason": "source severity is not error"
+		},
+		{
+			"requirement": "Length DDR ACC",
+			"handling": "assessment_only",
+			"reason": "source severity is not error"
+		},
+		{
+			"requirement": "Diff Pair Skew",
+			"handling": "assessment_only",
+			"reason": "source severity is not error"
+		},
+		{
+			"requirement": "/i.MX6ULL MAIN/CPU/DRAM_CLK_P signed skew target",
+			"handling": "assessment_only",
+			"reason": "source severity is not error"
+		},
+		{
+			"requirement": "/i.MX6ULL MAIN/RAM DDR3/DRAM_DQSU_P signed skew target",
+			"handling": "assessment_only",
+			"reason": "source severity is not error"
+		},
+		{
+			"requirement": "/i.MX6ULL MAIN/RAM DDR3/DRAM_DQSL_P signed skew target",
+			"handling": "assessment_only",
+			"reason": "source severity is not error"
+		},
+		{
+			"requirement": "U9 clock (NXP)",
+			"handling": "bus"
+		},
+		{
+			"requirement": "U9 byte0 spread (NXP)",
+			"handling": "bus"
+		},
+		{
+			"requirement": "U9 DQS0 pair (NXP)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U9 byte0 no longer than CK (NXP)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U9 byte1 spread (NXP)",
+			"handling": "bus"
+		},
+		{
+			"requirement": "U9 DQS1 pair (NXP)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U9 byte1 no longer than CK (NXP)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U9 address/command spread (NXP)",
+			"handling": "bus"
+		},
+		{
+			"requirement": "U9 address/command to shortest CK (NXP)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U9 control spread (NXP)",
+			"handling": "bus"
+		},
+		{
+			"requirement": "U9 control to shortest CK (NXP)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		}
+	],
+	"icepi": [
+		{
+			"requirement": "/DDR3/CLK- pair",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "Saved length target 2",
+			"handling": "bus"
+		},
+		{
+			"requirement": "Saved length target 3",
+			"handling": "bus"
+		},
+		{
+			"requirement": "U2 byte0 DQ to DQS (Allwinner)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U2 DQS0 pair (Allwinner)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U2 byte1 DQ to DQS (Allwinner)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U2 DQS1 pair (Allwinner)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U2 clock pair (Allwinner)",
+			"handling": "differentialpair",
+			"reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+		},
+		{
+			"requirement": "U2 DQS to CK (Allwinner)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U2 address/command to CK (Allwinner)",
+			"handling": "assessment_only",
+			"reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+		},
+		{
+			"requirement": "U2 byte0 DM to DQS (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		},
+		{
+			"requirement": "U2 byte1 DM to DQS (original matching)",
+			"handling": "assessment_only",
+			"reason": "comparison with existing routed copper is not an authored routing constraint"
+		}
+	],
+	"_additional_timing_metrics": {
+		"stmp157": "Package/via-depth window metrics remain independent assessment; no synthetic planar projection is supplied.",
+		"glider": "Package/propagation-delay metrics remain independent assessment; no picosecond delay property is invented."
+	}
+}
