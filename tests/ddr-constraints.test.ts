@@ -105,6 +105,12 @@ test("OrangeCrab's bundled checker defines strict one-millimetre class ranges", 
   const targets = getDdrReference(source.id).constraints!.filter((target) => target.name.includes("LM1.0"))
   expect(targets.map((target) => target.nets.length)).toEqual([25, 11, 11])
   expect(targets.every((target) => target.sourcePath.endsWith("length_match.py") && target.maxLengthSkew === 1)).toBe(true)
+  const routingBuses = getDdrRoutingBuses(source)
+  for (const target of targets) {
+    const bus = routingBuses.find((bus) => bus.name === target.name)!
+    expect(bus.maxLengthSkew).toBeLessThan(target.maxLengthSkew!)
+    expect(bus.maxLengthSkew).toBeGreaterThanOrEqual(0)
+  }
   // Keep the author's classes literal even where their DQS labels differ
   // from the physical RAM-byte membership used by the separate benchmark.
   expect(targets[1].nets).toContain("RAM_LDQS+")

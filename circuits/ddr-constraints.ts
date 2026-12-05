@@ -70,7 +70,7 @@ export function getDdrRoutingBuses(source: Source) {
     const parent = original[group.name.replace(/ DQS([01])$/, " byte$1")]
     const anchor = parent?.maxLengthMm ?? window.maxLengthMm
     const spread = window.maxLengthMm - window.minLengthMm
-    return [{ name: `DDR_original_${group.name.replace(/\W/g, "_")}`, nets: signals.map((signal) => signal.name), minLength: anchor - spread - 0.000001, maxLength: anchor + 0.000001, maxLengthSkew: spread + 0.000001 }]
+    return [{ name: `DDR_original_${group.name.replace(/\W/g, "_")}`, nets: signals.map((signal) => signal.name), minLength: anchor - spread - 0.000001, maxLength: anchor + 0.000001, maxLengthSkew: spread }]
   }).sort((a, b) => a.nets.length - b.nets.length)
   const physicalByte = new Map<string, string>()
   for (const group of physicalGroups.filter((group) => / byte[01]$/.test(group.name))) {
@@ -120,12 +120,17 @@ export function getDdrRoutingBuses(source: Source) {
     const preserveMin = Math.max(minimum, ...windows.map((window) => window.maxLength))
     const keepMinimum = supportsLength && preserveMin <= maximum
     const sameSkewGroup = originalSkew && skew && originalSkew.nets.length === skew.nets.length && originalSkew.nets.every((net) => skew.nets.includes(net))
+    let routingSkewMm = skew?.maxLengthSkew
+    // SRJ bounds are inclusive. Keep a strict source bound inside its limit
+    // by one KiCad nanometre; the independent source check remains strict.
+    if (routingSkewMm !== undefined && skew?.skewComparison === "lt") routingSkewMm = Math.max(0, routingSkewMm - 0.000001)
+    if (routingSkewMm !== undefined && skew?.skewReference === "mean") routingSkewMm *= 2
     const options = {
       minLength: Number.isFinite(keepMinimum ? preserveMin : minimum) ? keepMinimum ? preserveMin : minimum : undefined,
       maxLength: Number.isFinite(maximum) ? maximum : undefined,
       // A mean-deviation limit M implies range <= 2M. Assessment checks the
       // exact mean condition, so this necessary solver bound cannot mask it.
-      maxLengthSkew: supportsSkew ? Math.min(skew!.maxLengthSkew! * (skew!.skewReference === "mean" ? 2 : 1), sameSkewGroup ? originalSkew!.maxLengthSkew : Infinity) : supportsLength ? originalSkew?.maxLengthSkew : undefined,
+      maxLengthSkew: supportsSkew ? Math.min(routingSkewMm!, sameSkewGroup ? originalSkew!.maxLengthSkew : Infinity) : supportsLength ? originalSkew?.maxLengthSkew : undefined,
     }
     const hasOptions = Object.values(options).some((value) => value !== undefined)
     if (!hasOptions && ["remaining", "preflight"].includes(trace.group) && !(source.id === "stmp157" && physicalByte.has(trace.name))) continue
@@ -135,21 +140,15 @@ export function getDdrRoutingBuses(source: Source) {
     if (!buses.has(key)) buses.set(key, { name: [...buses.values()].some((bus) => bus.name === name) ? `${name}_${buses.size}` : name, group, connections: [], ...options })
     buses.get(key)!.connections.push(hasOptions ? getDdrNetEndpoints(source, trace)[0] : trace.path[0])
   }
-  // A tighter DQS pair can split the emitted buses without splitting the
-  // measured byte. Keep that original relationship alongside its pair rule.
-  // Remaining-net buses have separate phases, so do not merge their requests.
+  const routingBuses = [...buses.values()]
   for (const target of preservation) {
     const members = source.traces.filter((trace) => target.nets.includes(trace.nativeNet))
-    if (members.some((trace) => trace.path.length !== 2)) continue
+    if (!members.every((trace) => trace.path.length === 2)) continue
     const connections = members.map((trace) => getDdrNetEndpoints(source, trace)[0])
-    const owners = [...buses.values()].filter((bus) => bus.connections.some((selector) => connections.includes(selector)))
-    if (new Set(owners.map((bus) => bus.group)).size !== 1 || ["preflight", "remaining"].includes(owners[0].group)) continue
-    if (owners.some((bus) => connections.every((selector) => bus.connections.includes(selector)) &&
-      bus.maxLengthSkew !== undefined && bus.maxLengthSkew <= target.maxLengthSkew)) continue
-    const name = `${target.name}_all_signals`
-    buses.set(name, { name, group: owners[0].group, connections, maxLengthSkew: target.maxLengthSkew })
+    if (routingBuses.some((bus) => bus.maxLengthSkew !== undefined && bus.maxLengthSkew <= target.maxLengthSkew && bus.connections.length === connections.length && connections.every((connection) => bus.connections.includes(connection)))) continue
+    routingBuses.push({name: `${target.name}_all_signals`, group: physicalByte.get(members[0].name) ?? members[0].group, connections, maxLengthSkew: target.maxLengthSkew})
   }
-  return [...buses.values()]
+  return routingBuses
 }
 
 /** Return an explicit pair limit or a range implied by every member's length
