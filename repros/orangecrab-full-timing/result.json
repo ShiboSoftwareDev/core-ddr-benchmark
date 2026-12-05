@@ -2,69 +2,69 @@
   "connected": 50,
   "requested": 50,
   "physicalFindings": 0,
-  "timingRulesMet": 0,
+  "timingRulesMet": 10,
   "timingRules": 10,
-  "originalSkewGroupsPreserved": 0,
-  "circuitSha256": "5d728dd1b97d68d92f0bc734e847f374ed0ab755e2180b93a99b8884b5c22696",
+  "originalSkewGroupsPreserved": 6,
+  "circuitSha256": "728602675157010afa6a35e392b93e860237dab2eac251f1403ea8864a2780b9",
   "timing": [
     {
       "name": "DDR3_CTRL_LM1.0",
-      "status": "exceeded",
-      "actualSkewMm": 24.296835839538662,
+      "status": "met",
+      "actualSkewMm": 0.252181010017992,
       "maxLengthSkew": 1
     },
     {
       "name": "DDR3_DQS0_LM1.0",
-      "status": "exceeded",
-      "actualSkewMm": 8.158255313181106,
+      "status": "met",
+      "actualSkewMm": 0.9999990099097573,
       "maxLengthSkew": 1
     },
     {
       "name": "DDR3_DQS1_LM1.0",
-      "status": "exceeded",
-      "actualSkewMm": 10.972734932308118,
+      "status": "met",
+      "actualSkewMm": 0.9999990000000025,
       "maxLengthSkew": 1
     },
     {
       "name": "U4 byte0 DQ/DM to DQS (§9.2)",
-      "status": "exceeded",
-      "actualSkewMm": 4.450097279181691,
+      "status": "met",
+      "actualSkewMm": 0.39922200990665146,
       "maxLengthSkew": 1.27
     },
     {
       "name": "U4 DQS0 pair (§9.7)",
-      "status": "exceeded",
-      "actualSkewMm": 1.7507875129998371,
+      "status": "met",
+      "actualSkewMm": 7.105427357601002e-15,
       "maxLengthSkew": 0.254
     },
     {
       "name": "U4 byte1 DQ/DM to DQS (§9.2)",
-      "status": "exceeded",
-      "actualSkewMm": 6.221267038186273,
+      "status": "met",
+      "actualSkewMm": 0.39922199999999464,
       "maxLengthSkew": 1.27
     },
     {
       "name": "U4 DQS1 pair (§9.7)",
-      "status": "exceeded",
-      "actualSkewMm": 0.707477652877408,
+      "status": "met",
+      "actualSkewMm": 3.105071755271638e-12,
       "maxLengthSkew": 0.254
     },
     {
       "name": "U4 clock pair (§9.11)",
-      "status": "exceeded",
-      "actualSkewMm": 4.144254329343781,
+      "status": "met",
+      "actualSkewMm": 0.25399472792206623,
       "maxLengthSkew": 0.254
     },
     {
       "name": "U4 inter-byte DQS (§9.9)",
-      "status": "exceeded",
-      "actualSkewMm": 5.458945546999253,
+      "status": "met",
+      "actualSkewMm": 0.600777000003113,
       "maxLengthSkew": 2.54
     },
     {
       "name": "U4 address/command to CK (§9.10)",
-      "status": "exceeded",
-      "actualSkewMm": 15.875625062193254,
+      "status": "met",
+      "actualSkewMm": 0.8925984717163828,
       "maxLengthSkew": 2.54
     }
   ]

@@ -1,4 +1,4 @@
-import { arePortsConnected } from "./connectivity"
+import { arePortsConnected, getNetSourceTraces } from "./connectivity"
 import { createCopperPathMeasurer } from "./path-length"
 import { measureDdrSkew } from "./ddr-skew"
 import { getDdrReference, getDdrRoutingBuses, measureDdrConstraints } from "../circuits/ddr-constraints"
@@ -47,9 +47,7 @@ for (const part of source.parts) {
 // or a generated fanout stub alone cannot count as a connected requested net.
 for (const requested of source.traces) {
   const net = json.find((e: any) => e.type === "source_net" && e.name === requested.name)
-  const members = sources.filter((trace: any) => net
-    ? trace.connected_source_net_ids?.includes(net.source_net_id)
-    : trace.name === requested.name)
+  const members = net ? getNetSourceTraces({ net, traces: sources }) : sources.filter((trace: any) => trace.name === requested.name)
   const traceIds = new Set(members.map((trace: any) => trace.source_trace_id))
   if (net) traceIds.add(net.source_net_id)
   const memberPortIds = new Set<string>(members.flatMap((trace: any) => trace.connected_source_port_ids))

@@ -1,5 +1,21 @@
-import type { PCBTrace, PCBPort, PCBVia, SourceTrace } from "circuit-json"
+import type { PCBTrace, PCBPort, PCBVia, SourceTrace, SourceNet } from "circuit-json"
 type SourcePortId = PCBPort["source_port_id"]
+
+/** Explicit named paths and port-to-net ties share the canonical electrical
+ * key. Both own copper; membership alone never establishes physical routing. */
+export function getNetSourceTraces({
+  net,
+  traces,
+}: {
+  net: SourceNet
+  traces: SourceTrace[]
+}): SourceTrace[] {
+  return traces.filter((trace) =>
+    trace.connected_source_net_ids?.includes(net.source_net_id) ||
+    (net.subcircuit_connectivity_map_key !== undefined &&
+      trace.subcircuit_connectivity_map_key === net.subcircuit_connectivity_map_key),
+  )
+}
 
 export function areTracePortsConnected(trace: SourceTrace, routes: PCBTrace[], ports: Map<SourcePortId, PCBPort>, vias: PCBVia[]): boolean {
   return arePortsConnected(trace.connected_source_port_ids, routes.filter((r) => r.source_trace_id === trace.source_trace_id), ports, vias)
