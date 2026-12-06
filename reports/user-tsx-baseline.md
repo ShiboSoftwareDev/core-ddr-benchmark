@@ -17,7 +17,7 @@ the complete electrical net for branch routing.
 | h3 | 0/53 | 0/53 | 120-second routing budget |
 | a64 | 0/77 | 0/77 | Negotiated lane search exhausted |
 | stmp157 | 0/74 | 0/74 | 120-second routing budget |
-| orangecrab | 0/50 | 50/50 | Complete; zero physical findings; 8/10 timing checks met |
+| orangecrab | 0/50 | 50/50 | Complete; zero physical findings; 5/10 timing checks met on published Core |
 | a13 | 0/96 | 0/96 | 120-second routing budget |
 | h616 | 0/53 | 0/53 | Final self-clearance rejection |
 | butterstick | 0/55 | 0/55 | Negotiated lane search exhausted |
@@ -36,9 +36,15 @@ OrangeCrab was also independently rendered with the actual published Core
 The source run took 15.18 seconds. These are single-run observations, not a
 speedup or memory claim.
 
-All three original board-authored 1 mm matching groups pass. Two additional
-DQ/DM-to-DQS timing checks still fail; this is not a full DDR timing pass. No
-assessment, geometry, source-rule or timeout changes were used to obtain it.
+Published Core passes 5/10 timing checks. Three strict 1 mm matching groups
+miss their limit by at most 0.000000011 mm, and two additional DQ/DM-to-DQS
+checks have larger misses. With unmodified Bus main 0.0.72, all three 1 mm
+groups pass and 8/10 timing checks pass. These source-only timing gains are not
+attributed to the published package. Neither is a full DDR timing pass.
+
+A separate default-peer control using Flatten 1.7.1 also connects 50/50 with
+zero physical findings and the same five timing misses. No assessment, geometry,
+source-rule or timeout changes were used to obtain these results.
 
 The other nine boards remain incomplete. Empty copper is never a physical or
 timing pass. The older two-configuration benchmark retained 383/610 signals and
