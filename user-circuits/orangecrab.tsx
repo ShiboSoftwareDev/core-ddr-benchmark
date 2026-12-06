@@ -5,7 +5,7 @@ import { NativePart } from "../circuits/native-part"
 const source = loadNativeSource("orangecrab")
 
 /** Original PCB geometry in board-world mm: +X right, +Y up, +Z above.
- * Fanout groups translate chip-local positions; no copper or via sites are supplied. */
+ * Bus Lanes coordinates native fanouts; no copper or via sites are supplied. */
 export default function Circuit(): ReactElement {
   return (
     <board
@@ -49,8 +49,8 @@ export default function Circuit(): ReactElement {
           "N041_RAM_LDQS_",
           "N042_RAM_LDQS_",
           "N046_RAM_UDM",
-          ".U3 > .pin278",
-          ".U3 > .pin279",
+          "N020_RAM_CK__U4_PATH",
+          "N021_RAM_CK__U4_PATH",
           "N000_RAM_A0",
           "N001_RAM_A1",
           "N002_RAM_A10",
@@ -79,40 +79,10 @@ export default function Circuit(): ReactElement {
         ]}
       />
       <autoroutingphase name="REMAINING" autorouter="auto_local" />
-      <fanout
-        name="U3_FANOUT"
-        pcbX={1.289999999999992}
-        pcbY={2.0499989999999855}
-        autorouter="fanout"
-        fanoutRoutingLayers={[
-          "top",
-          "inner1",
-          "inner2",
-          "inner3",
-          "inner4",
-          "bottom",
-        ]}
-      >
-        <NativePart part={{ ...source.parts[0], x: 0, y: 0 }} />
-      </fanout>
+      <NativePart part={source.parts[0]} />
       <NativePart part={source.parts[1]} />
       <NativePart part={source.parts[2]} />
-      <fanout
-        name="U4_FANOUT"
-        pcbX={14.939999999999998}
-        pcbY={0.549999999999983}
-        autorouter="fanout"
-        fanoutRoutingLayers={[
-          "top",
-          "inner1",
-          "inner2",
-          "inner3",
-          "inner4",
-          "bottom",
-        ]}
-      >
-        <NativePart part={{ ...source.parts[3], x: 0, y: 0 }} />
-      </fanout>
+      <NativePart part={source.parts[3]} />
       <trace
         name="N000_RAM_A0"
         from=".U3 > .pin49"
@@ -463,7 +433,7 @@ export default function Circuit(): ReactElement {
       />
       <bus
         name="U4_clock"
-        connections={[".U3 > .pin278", ".U3 > .pin279"]}
+        connections={["N020_RAM_CK__U4_PATH", "N021_RAM_CK__U4_PATH"]}
         routingPhaseIndex={0}
         pcbAllowedLayers={[
           "top",
@@ -585,6 +555,18 @@ export default function Circuit(): ReactElement {
         ]}
         maxLengthSkew={2.54}
       />
+      <trace
+        name="N020_RAM_CK__U4_PATH"
+        from=".U3 > .pin278"
+        to=".U4 > .pin45"
+        thickness={0.0889}
+      />
+      <trace
+        name="N021_RAM_CK__U4_PATH"
+        from=".U3 > .pin279"
+        to=".U4 > .pin39"
+        thickness={0.0889}
+      />
       <differentialpair
         name="U4_DQS0"
         positiveConnection="N047_RAM_UDQS_"
@@ -599,8 +581,8 @@ export default function Circuit(): ReactElement {
       />
       <differentialpair
         name="U4_clock"
-        positiveConnection=".U3 > .pin278"
-        negativeConnection=".U3 > .pin279"
+        positiveConnection="N020_RAM_CK__U4_PATH"
+        negativeConnection="N021_RAM_CK__U4_PATH"
         maxLengthSkew={0.254}
       />
     </board>

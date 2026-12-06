@@ -5,7 +5,7 @@ import { NativePart } from "../circuits/native-part"
 const source = loadNativeSource("imx6")
 
 /** Original PCB geometry in board-world mm: +X right, +Y up, +Z above.
- * Fanout groups translate chip-local positions; no copper or via sites are supplied. */
+ * Bus Lanes coordinates native fanouts; no copper or via sites are supplied. */
 export default function Circuit(): ReactElement {
   return (
     <board
@@ -55,8 +55,8 @@ export default function Circuit(): ReactElement {
           "DDR_027",
           "DDR_028",
           "DDR_029",
-          ".R48 > .pin1",
-          ".R48 > .pin2",
+          "DDR_022_U9_PATH",
+          "DDR_021_U9_PATH",
           "DDR_030",
           "DDR_040",
           "DDR_043",
@@ -66,8 +66,8 @@ export default function Circuit(): ReactElement {
           "DDR_042",
           "DDR_038",
           "DDR_046",
-          ".C103 > .pin1",
-          ".C103 > .pin2",
+          "DDR_049_U9_PATH",
+          "DDR_048_U9_PATH",
           ".TP27 > .pin1",
           "DDR_045",
           "DDR_032",
@@ -77,44 +77,14 @@ export default function Circuit(): ReactElement {
           "DDR_036",
           "DDR_037",
           "DDR_047",
-          ".C104 > .pin1",
-          ".C104 > .pin2",
+          "DDR_051_U9_PATH",
+          "DDR_050_U9_PATH",
         ]}
       />
       <autoroutingphase name="REMAINING" autorouter="auto_local" />
-      <fanout
-        name="U7_FANOUT"
-        pcbX={-10}
-        pcbY={-13}
-        autorouter="fanout"
-        fanoutRoutingLayers={[
-          "top",
-          "inner1",
-          "inner2",
-          "inner3",
-          "inner4",
-          "bottom",
-        ]}
-      >
-        <NativePart part={{ ...source.parts[0], x: 0, y: 0 }} />
-      </fanout>
+      <NativePart part={source.parts[0]} />
       <NativePart part={source.parts[1]} />
-      <fanout
-        name="U9_FANOUT"
-        pcbX={-5.199999999999989}
-        pcbY={9.900000000000006}
-        autorouter="fanout"
-        fanoutRoutingLayers={[
-          "top",
-          "inner1",
-          "inner2",
-          "inner3",
-          "inner4",
-          "bottom",
-        ]}
-      >
-        <NativePart part={{ ...source.parts[2], x: 0, y: 0 }} />
-      </fanout>
+      <NativePart part={source.parts[2]} />
       <NativePart part={source.parts[3]} />
       <NativePart part={source.parts[4]} />
       <NativePart part={source.parts[5]} />
@@ -485,7 +455,7 @@ export default function Circuit(): ReactElement {
       />
       <bus
         name="U9_clock__NXP_"
-        connections={[".R48 > .pin1", ".R48 > .pin2"]}
+        connections={["DDR_022_U9_PATH", "DDR_021_U9_PATH"]}
         routingPhaseIndex={0}
         pcbAllowedLayers={[
           "top",
@@ -510,8 +480,8 @@ export default function Circuit(): ReactElement {
           "DDR_042",
           "DDR_038",
           "DDR_046",
-          ".C103 > .pin1",
-          ".C103 > .pin2",
+          "DDR_049_U9_PATH",
+          "DDR_048_U9_PATH",
         ]}
         routingPhaseIndex={0}
         pcbAllowedLayers={[
@@ -536,8 +506,8 @@ export default function Circuit(): ReactElement {
           "DDR_036",
           "DDR_037",
           "DDR_047",
-          ".C104 > .pin1",
-          ".C104 > .pin2",
+          "DDR_051_U9_PATH",
+          "DDR_050_U9_PATH",
         ]}
         routingPhaseIndex={0}
         pcbAllowedLayers={[
@@ -608,22 +578,58 @@ export default function Circuit(): ReactElement {
         ]}
         maxLengthSkew={1.27}
       />
+      <trace
+        name="DDR_049_U9_PATH"
+        from=".U7 > .pin227"
+        to=".U9 > .pin33"
+        thickness={0.12}
+      />
+      <trace
+        name="DDR_048_U9_PATH"
+        from=".U7 > .pin228"
+        to=".U9 > .pin39"
+        thickness={0.12}
+      />
+      <trace
+        name="DDR_051_U9_PATH"
+        from=".U7 > .pin256"
+        to=".U9 > .pin16"
+        thickness={0.12}
+      />
+      <trace
+        name="DDR_050_U9_PATH"
+        from=".U7 > .pin257"
+        to=".U9 > .pin10"
+        thickness={0.12}
+      />
+      <trace
+        name="DDR_022_U9_PATH"
+        from=".U7 > .pin222"
+        to=".U9 > .pin52"
+        thickness={0.12}
+      />
+      <trace
+        name="DDR_021_U9_PATH"
+        from=".U7 > .pin223"
+        to=".U9 > .pin58"
+        thickness={0.12}
+      />
       <differentialpair
         name="U9_DQS0"
-        positiveConnection=".C103 > .pin1"
-        negativeConnection=".C103 > .pin2"
+        positiveConnection="DDR_049_U9_PATH"
+        negativeConnection="DDR_048_U9_PATH"
         maxLengthSkew={0.254}
       />
       <differentialpair
         name="U9_DQS1"
-        positiveConnection=".C104 > .pin1"
-        negativeConnection=".C104 > .pin2"
+        positiveConnection="DDR_051_U9_PATH"
+        negativeConnection="DDR_050_U9_PATH"
         maxLengthSkew={0.254}
       />
       <differentialpair
         name="U9_clock"
-        positiveConnection=".R48 > .pin1"
-        negativeConnection=".R48 > .pin2"
+        positiveConnection="DDR_022_U9_PATH"
+        negativeConnection="DDR_021_U9_PATH"
         maxLengthSkew={0.127}
       />
     </board>

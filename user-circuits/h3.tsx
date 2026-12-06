@@ -5,7 +5,7 @@ import { NativePart } from "../circuits/native-part"
 const source = loadNativeSource("h3")
 
 /** Original PCB geometry in board-world mm: +X right, +Y up, +Z above.
- * Fanout groups translate chip-local positions; no copper or via sites are supplied. */
+ * Bus Lanes coordinates native fanouts; no copper or via sites are supplied. */
 export default function Circuit(): ReactElement {
   return (
     <board
@@ -49,8 +49,8 @@ export default function Circuit(): ReactElement {
           "N043_SDQM1",
           "N046_SDQS1N",
           "N047_SDQS1P",
-          ".DU1 > .pin58",
-          ".DU1 > .pin52",
+          "N022_SCKN_DU1_PATH",
+          "N023_SCKP_DU1_PATH",
           "N000_SA0",
           "N001_SA1",
           "N002_SA10",
@@ -82,24 +82,8 @@ export default function Circuit(): ReactElement {
         ]}
       />
       <autoroutingphase name="REMAINING" autorouter="auto_local" />
-      <fanout
-        name="DU1_FANOUT"
-        pcbX={9.118599999999986}
-        pcbY={1.4791939999999926}
-        autorouter="fanout"
-        fanoutRoutingLayers={["top", "bottom"]}
-      >
-        <NativePart part={{ ...source.parts[0], x: 0, y: 0 }} />
-      </fanout>
-      <fanout
-        name="U1_FANOUT"
-        pcbX={-10.519435000000001}
-        pcbY={2.1145249999999933}
-        autorouter="fanout"
-        fanoutRoutingLayers={["top", "bottom"]}
-      >
-        <NativePart part={{ ...source.parts[1], x: 0, y: 0 }} />
-      </fanout>
+      <NativePart part={source.parts[0]} />
+      <NativePart part={source.parts[1]} />
       <NativePart part={source.parts[2]} />
       <trace
         name="N000_SA0"
@@ -455,7 +439,7 @@ export default function Circuit(): ReactElement {
       />
       <bus
         name="DU1_clock"
-        connections={[".DU1 > .pin58", ".DU1 > .pin52"]}
+        connections={["N022_SCKN_DU1_PATH", "N023_SCKP_DU1_PATH"]}
         routingPhaseIndex={0}
         pcbAllowedLayers={["top", "bottom"]}
       />
@@ -494,6 +478,18 @@ export default function Circuit(): ReactElement {
         routingPhaseIndex={0}
         pcbAllowedLayers={["top", "bottom"]}
       />
+      <trace
+        name="N023_SCKP_DU1_PATH"
+        from=".U1 > .pin30"
+        to=".DU1 > .pin52"
+        thickness={0.1143}
+      />
+      <trace
+        name="N022_SCKN_DU1_PATH"
+        from=".U1 > .pin31"
+        to=".DU1 > .pin58"
+        thickness={0.1143}
+      />
       <differentialpair
         name="DU1_DQS0"
         positiveConnection="N045_SDQS0P"
@@ -508,8 +504,8 @@ export default function Circuit(): ReactElement {
       />
       <differentialpair
         name="DU1_clock"
-        positiveConnection=".DU1 > .pin52"
-        negativeConnection=".DU1 > .pin58"
+        positiveConnection="N023_SCKP_DU1_PATH"
+        negativeConnection="N022_SCKN_DU1_PATH"
         maxLengthSkew={0.254}
       />
     </board>

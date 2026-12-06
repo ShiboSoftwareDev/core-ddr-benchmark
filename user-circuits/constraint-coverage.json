@@ -8,7 +8,7 @@
     {
       "requirement": "DU1 DQS0 pair (Allwinner)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "DU1 byte1 DQ to DQS (Allwinner)",
@@ -18,12 +18,12 @@
     {
       "requirement": "DU1 DQS1 pair (Allwinner)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "DU1 clock pair (Allwinner)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "DU1 DQS to CK (Allwinner)",
@@ -194,7 +194,7 @@
     {
       "requirement": "U4 DQS0 pair (\u00a79.7)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U4 byte1 DQ/DM to DQS (\u00a79.2)",
@@ -204,12 +204,12 @@
     {
       "requirement": "U4 DQS1 pair (\u00a79.7)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U4 clock pair (\u00a79.11)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U4 inter-byte DQS (\u00a79.9)",
@@ -358,7 +358,7 @@
     {
       "requirement": "U11 DQS0 pair (\u00a79.7)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U11 byte1 DQ/DM to DQS (\u00a79.2)",
@@ -368,12 +368,12 @@
     {
       "requirement": "U11 DQS1 pair (\u00a79.7)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U11 clock pair (\u00a79.11)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U11 inter-byte DQS (\u00a79.9)",
@@ -392,7 +392,7 @@
     {
       "requirement": "U12 DQS0 pair (\u00a79.7)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U12 byte1 DQ/DM to DQS (\u00a79.2)",
@@ -402,12 +402,12 @@
     {
       "requirement": "U12 DQS1 pair (\u00a79.7)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U12 clock pair (\u00a79.11)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U12 inter-byte DQS (\u00a79.9)",
@@ -423,17 +423,17 @@
     {
       "requirement": "U12 DQS0 pair (UG388)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U12 DQS1 pair (UG388)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U12 clock pair (UG388)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     }
   ],
   "imx6": [
@@ -483,7 +483,7 @@
     {
       "requirement": "U9 DQS0 pair (NXP)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U9 byte0 no longer than CK (NXP)",
@@ -497,7 +497,7 @@
     {
       "requirement": "U9 DQS1 pair (NXP)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U9 byte1 no longer than CK (NXP)",
@@ -527,7 +527,7 @@
     {
       "requirement": "/DDR3/CLK- pair",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "Saved length target 2",
@@ -545,7 +545,7 @@
     {
       "requirement": "U2 DQS0 pair (Allwinner)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U2 byte1 DQ to DQS (Allwinner)",
@@ -555,12 +555,12 @@
     {
       "requirement": "U2 DQS1 pair (Allwinner)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U2 clock pair (Allwinner)",
       "handling": "differentialpair",
-      "reason": "Port selectors retain native nets; no chosen clock trunk or tap attachment. Tightest authored bound is declared on the physical pair."
+      "reason": "Named source-to-memory paths identify the physical pair; complete native nets retain every branch. Tightest authored bound is declared without choosing a tap attachment."
     },
     {
       "requirement": "U2 DQS to CK (Allwinner)",

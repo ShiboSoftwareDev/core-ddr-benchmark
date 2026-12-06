@@ -1,46 +1,37 @@
 # User-style DDR circuits
 
-These ten TSX files declare the circuit once through public Core APIs:
+These ten files use public Core TSX: native parts at their original positions,
+named traces, complete branching nets, buses and differential pairs.
 
-1. Native components in `fanout` groups using the ordinary fanout autorouter.
-2. Declared buses in one `BUSES` phase using `bus_lanes`.
-3. Unassigned remaining nets using `auto_local`.
+The `BUSES` phase uses `bus_lanes`. It calls the Fanout solver to generate and
+coordinate local escapes before routing and matching the interconnect. The
+`REMAINING` phase uses `auto_local` for other signals and termination branches.
+No separate fanout phase freezes the via sites before bus routing.
 
-Each file lists its actual net terminals and component placement. Point-to-point
-wires use named traces; genuinely branching connections retain ordinary nets. The only
-runtime helper decodes the immutable imported footprint geometry. Files are
-frozen for the run; there is no routing-strategy selection, reference-copper
-input, synthesized minimum length, saved fanout, chosen branch attachment,
-strict-bound epsilon adjustment, or configuration-changing retry.
+A differential pair names an explicit source-to-memory trace. Its full electrical
+net still contains every passive and receiver; the solvers choose where to attach
+branches. For clocks with series resistors, the named memory-side path starts at
+the resistor output on that net. Controller-side copper remains a separate net.
 
-Authored numeric constraints are declared directly when a public property has
-the same meaning. `constraint-coverage.json` lists rules that remain independent
-assessment checks because there is no exact supported mean/reference/series
-representation. It also separates comparisons with original achieved matching
-from source-authored routing requirements. Declared physical pairs without an
-authored skew limit use Core's ordinary API defaults.
+Geometry, connectivity, source widths, via rules and clearances are unchanged.
+Each board renders once, with the original 120-second budget. There is no saved
+copper, routing-strategy selection, synthesized minimum length, chosen tap
+attachment or best-of-two retry. The only runtime fixture helper decodes native
+footprint geometry.
 
-The original source-rule files and physical/connectivity evaluator are unchanged.
-An unexpressible or ignored constraint does not become a pass. The evaluator
-still measures it on any exported copper. Coupling is not a separately verified
-whole-board metric in this evaluator; source warnings are retained.
-
-Run once per board, at the unchanged 120-second budget:
+Authored numeric bounds are declared when a public property has the same meaning.
+`constraint-coverage.json` identifies mean, reference, series and delay relationships
+that remain independently assessed. Original achieved lengths are comparisons,
+not router targets. Missing routes never count as timing or physical passes.
+Coupling is not a separately verified whole-board metric in this evaluator.
 
 ```sh
-bun scripts/run.ts --core ../core-orange-timing --out /tmp/user-ddr-results
+bun scripts/run.ts --core ../core --out /tmp/user-ddr-results
 ```
 
-The standard benchmark runner imports each chosen TSX file and calls
-`renderUntilSettled()` once. Progress snapshots read the existing database and
-never call a getter that can implicitly trigger another render. The input
-fingerprint includes every frozen user TSX file. `--geometry-only` remains an
-explicit diagnostic setting; normal runs never try an alternative circuit.
+Progress recording reads the existing database without triggering another render.
+The input fingerprint includes every user TSX file. `--geometry-only` is an
+explicit placement diagnostic; normal runs do not try an alternative circuit.
 
-Branched differential-pair declarations currently expose an unsupported Core handoff.
-A multi-terminal net does not by itself specify the timed source-to-receiver
-path. The benchmark retains the full electrical net and records this failure;
-it does not choose a termination attachment to make routing succeed.
-
-See `reports/user-tsx-baseline.md` for the verified before/after
-comparison and the Core integration blockers exposed by these inputs.
+See `reports/user-tsx-baseline.md` for the initial failed setup and the verified
+results after correcting its fanout ownership and clock-path declarations.

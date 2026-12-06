@@ -5,7 +5,7 @@ import { NativePart } from "../circuits/native-part"
 const source = loadNativeSource("a13")
 
 /** Original PCB geometry in board-world mm: +X right, +Y up, +Z above.
- * Fanout groups translate chip-local positions; no copper or via sites are supplied. */
+ * Bus Lanes coordinates native fanouts; no copper or via sites are supplied. */
 export default function Circuit(): ReactElement {
   return (
     <board
@@ -134,29 +134,13 @@ export default function Circuit(): ReactElement {
       <NativePart part={source.parts[7]} />
       <NativePart part={source.parts[8]} />
       <NativePart part={source.parts[9]} />
-      <fanout
-        name="U200_FANOUT"
-        pcbX={-4}
-        pcbY={-0.9358059999999995}
-        autorouter="fanout"
-        fanoutRoutingLayers={["top", "bottom"]}
-      >
-        <NativePart part={{ ...source.parts[10], x: 0, y: 0 }} />
-      </fanout>
+      <NativePart part={source.parts[10]} />
       <NativePart part={source.parts[11]} />
       <NativePart part={source.parts[12]} />
       <NativePart part={source.parts[13]} />
       <NativePart part={source.parts[14]} />
       <NativePart part={source.parts[15]} />
-      <fanout
-        name="U100_FANOUT"
-        pcbX={21}
-        pcbY={-1.9358059999999995}
-        autorouter="fanout"
-        fanoutRoutingLayers={["top", "bottom"]}
-      >
-        <NativePart part={{ ...source.parts[16], x: 0, y: 0 }} />
-      </fanout>
+      <NativePart part={source.parts[16]} />
       <NativePart part={source.parts[17]} />
       <NativePart part={source.parts[18]} />
       <NativePart part={source.parts[19]} />

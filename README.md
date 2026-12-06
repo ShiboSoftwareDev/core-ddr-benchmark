@@ -5,7 +5,8 @@ STM32MP157, OrangeCrab, A13, H616, ButterStick, Glider, i.MX6 and iCE/Pi.
 
 Each circuit in [user-circuits](user-circuits) declares native components, named
 point-to-point traces, branching nets, buses and physical differential pairs.
-The intended flow is fanout, one bus-lanes phase, then the remaining autorouter.
+The bus-lanes phase coordinates fanout through the Fanout solver, then routes
+and matches the buses. A remaining autorouter phase connects other signals and branches.
 The imported PCB geometry and independent source-rule assessments are unchanged.
 
 ```sh
@@ -27,9 +28,10 @@ lengths on the original PCB are comparison measurements, never routing hints.
 All applicable source rules still run against exported copper. Missing paths
 remain incomplete; they do not pass skew or physical completion checks.
 
-The current public API has preparation failures for overlapping fanout groups
-and branched differential-pair paths. These failures are measured outcomes,
-not bypassed by the benchmark. See the [initial user-TSX baseline](reports/user-tsx-baseline.md).
+The initial user-TSX setup froze separate fanout stages and selected termination
+pads instead of explicit timing paths. The corrected declarations let Bus Lanes
+own its coordinated escapes and keep full nets for branch routing. See the
+[verified before/after results](reports/user-tsx-baseline.md).
 The historical two-attempt benchmark results are not directly comparable to
 this single-render workflow.
 

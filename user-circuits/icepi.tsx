@@ -5,7 +5,7 @@ import { NativePart } from "../circuits/native-part"
 const source = loadNativeSource("icepi")
 
 /** Original PCB geometry in board-world mm: +X right, +Y up, +Z above.
- * Fanout groups translate chip-local positions; no copper or via sites are supplied. */
+ * Bus Lanes coordinates native fanouts; no copper or via sites are supplied. */
 export default function Circuit(): ReactElement {
   return (
     <board
@@ -49,8 +49,8 @@ export default function Circuit(): ReactElement {
           "DDR_039",
           "DDR_042",
           "DDR_043",
-          ".R75 > .pin1",
-          ".R75 > .pin2",
+          "DDR_020_U2_PATH",
+          "DDR_021_U2_PATH",
           "DDR_000",
           "DDR_001",
           "DDR_002",
@@ -80,24 +80,8 @@ export default function Circuit(): ReactElement {
         ]}
       />
       <autoroutingphase name="REMAINING" autorouter="auto_local" />
-      <fanout
-        name="U1_FANOUT"
-        pcbX={12.099999999999994}
-        pcbY={-0.950000000000017}
-        autorouter="fanout"
-        fanoutRoutingLayers={["top", "inner1", "inner2", "bottom"]}
-      >
-        <NativePart part={{ ...source.parts[0], x: 0, y: 0 }} />
-      </fanout>
-      <fanout
-        name="U2_FANOUT"
-        pcbX={17.330000000000013}
-        pcbY={15.419999999999987}
-        autorouter="fanout"
-        fanoutRoutingLayers={["top", "inner1", "inner2", "bottom"]}
-      >
-        <NativePart part={{ ...source.parts[1], x: 0, y: 0 }} />
-      </fanout>
+      <NativePart part={source.parts[0]} />
+      <NativePart part={source.parts[1]} />
       <NativePart part={source.parts[2]} />
       <trace
         name="DDR_000"
@@ -435,7 +419,7 @@ export default function Circuit(): ReactElement {
       />
       <bus
         name="U2_clock"
-        connections={[".R75 > .pin1", ".R75 > .pin2"]}
+        connections={["DDR_020_U2_PATH", "DDR_021_U2_PATH"]}
         routingPhaseIndex={0}
         pcbAllowedLayers={["top", "inner1", "inner2", "bottom"]}
       />
@@ -493,8 +477,8 @@ export default function Circuit(): ReactElement {
           "DDR_016",
           "DDR_017",
           "DDR_018",
-          ".R75 > .pin1",
-          ".R75 > .pin2",
+          "DDR_020_U2_PATH",
+          "DDR_021_U2_PATH",
           "DDR_044",
           "DDR_046",
           "DDR_047",
@@ -531,6 +515,18 @@ export default function Circuit(): ReactElement {
         minLength={20.4}
         maxLength={20.6}
       />
+      <trace
+        name="DDR_020_U2_PATH"
+        from=".U1 > .pin30"
+        to=".U2 > .pin52"
+        thickness={0.124}
+      />
+      <trace
+        name="DDR_021_U2_PATH"
+        from=".U1 > .pin31"
+        to=".U2 > .pin58"
+        thickness={0.124}
+      />
       <differentialpair
         name="U2_DQS0"
         positiveConnection="DDR_040"
@@ -545,8 +541,8 @@ export default function Circuit(): ReactElement {
       />
       <differentialpair
         name="U2_clock"
-        positiveConnection=".R75 > .pin1"
-        negativeConnection=".R75 > .pin2"
+        positiveConnection="DDR_020_U2_PATH"
+        negativeConnection="DDR_021_U2_PATH"
         maxLengthSkew={0.1}
       />
     </board>
