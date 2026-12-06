@@ -1,7 +1,7 @@
-import { arePortsConnected } from "./connectivity"
+import { arePortsConnected, getNetSourceTraces } from "./connectivity"
 import { createCopperPathMeasurer } from "./path-length"
 import { measureDdrSkew } from "./ddr-skew"
-import { getDdrReference, getDdrRoutingBuses, measureDdrConstraints } from "../circuits/ddr-constraints"
+import { getDdrReference, measureDdrConstraints } from "../circuits/ddr-constraints"
 import { getDdrNetEndpoints } from "../circuits/ddr-signals"
 import { measureStm32Matching, stm32ViaDepthBounds, type LengthBounds } from "./stm32-matching"
 import { measureGliderDelay, gliderViaDelayPs, gliderWireDelayPsPerMm } from "./glider-delay"
@@ -47,9 +47,7 @@ for (const part of source.parts) {
 // or a generated fanout stub alone cannot count as a connected requested net.
 for (const requested of source.traces) {
   const net = json.find((e: any) => e.type === "source_net" && e.name === requested.name)
-  const members = sources.filter((trace: any) => net
-    ? trace.connected_source_net_ids?.includes(net.source_net_id)
-    : trace.name === requested.name)
+  const members = net ? getNetSourceTraces({ net, traces: sources }) : sources.filter((trace: any) => trace.name === requested.name)
   const traceIds = new Set(members.map((trace: any) => trace.source_trace_id))
   if (net) traceIds.add(net.source_net_id)
   const memberPortIds = new Set<string>(members.flatMap((trace: any) => trace.connected_source_port_ids))
@@ -145,7 +143,7 @@ const result: Assessment = {
   pcbTraces: routes.length, vias: json.filter((e: any) => e.type === "pcb_via").length,
   wireLengthMm, findings: Object.fromEntries(Object.entries(allFindings).map(([name,values]) => [name,values.filter((v: any) => v.type.endsWith("_error")).length])),
   geometryErrors, validationMs: performance.now()-started,
-  ddrSkew, ddrConstraints, ddrConstraintNotes: getDdrReference(source.id).notes, ddrPackageMatching, ddrDelayMatching, ddrRoutingTargets: getDdrRoutingBuses(source), ddrLaneAudit: auditDdrLanes(source),
+  ddrSkew, ddrConstraints, ddrConstraintNotes: getDdrReference(source.id).notes, ddrPackageMatching, ddrDelayMatching, ddrLaneAudit: auditDdrLanes(source),
 }
 writeFileSync(join(output,"findings.json"),JSON.stringify(allFindings,null,2))
 writeFileSync(join(output,"assessment.json"),JSON.stringify(result,null,2))
