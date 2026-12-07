@@ -27,7 +27,7 @@ export default function Circuit(): ReactElement {
         phaseIndex={0}
         autorouter="bus_lanes"
         connections={[
-          ".TP28 > .pin1",
+          "DDR_000_U9_PATH",
           "DDR_001",
           "DDR_002",
           "DDR_003",
@@ -46,8 +46,8 @@ export default function Circuit(): ReactElement {
           "DDR_016",
           "DDR_017",
           "DDR_018",
-          ".R45 > .pin1",
-          ".R44 > .pin1",
+          "DDR_019_U9_PATH",
+          "DDR_020_U9_PATH",
           "DDR_023",
           "DDR_024",
           "DDR_025",
@@ -68,7 +68,7 @@ export default function Circuit(): ReactElement {
           "DDR_046",
           "DDR_049_U9_PATH",
           "DDR_048_U9_PATH",
-          ".TP27 > .pin1",
+          "DDR_044_U9_PATH",
           "DDR_045",
           "DDR_032",
           "DDR_033",
@@ -414,7 +414,7 @@ export default function Circuit(): ReactElement {
       <bus
         name="U9_address_command"
         connections={[
-          ".TP28 > .pin1",
+          "DDR_000_U9_PATH",
           "DDR_001",
           "DDR_002",
           "DDR_003",
@@ -433,8 +433,8 @@ export default function Circuit(): ReactElement {
           "DDR_016",
           "DDR_017",
           "DDR_018",
-          ".R45 > .pin1",
-          ".R44 > .pin1",
+          "DDR_019_U9_PATH",
+          "DDR_020_U9_PATH",
           "DDR_023",
           "DDR_024",
           "DDR_025",
@@ -497,7 +497,7 @@ export default function Circuit(): ReactElement {
       <bus
         name="U9_byte1_spread__NXP_"
         connections={[
-          ".TP27 > .pin1",
+          "DDR_044_U9_PATH",
           "DDR_045",
           "DDR_032",
           "DDR_033",
@@ -523,7 +523,7 @@ export default function Circuit(): ReactElement {
       <bus
         name="U9_address_command_spread__NXP_"
         connections={[
-          ".TP28 > .pin1",
+          "DDR_000_U9_PATH",
           "DDR_001",
           "DDR_002",
           "DDR_003",
@@ -560,8 +560,8 @@ export default function Circuit(): ReactElement {
       <bus
         name="U9_control_spread__NXP_"
         connections={[
-          ".R45 > .pin1",
-          ".R44 > .pin1",
+          "DDR_019_U9_PATH",
+          "DDR_020_U9_PATH",
           "DDR_023",
           "DDR_024",
           "DDR_026",
@@ -612,6 +612,30 @@ export default function Circuit(): ReactElement {
         name="DDR_021_U9_PATH"
         from=".U7 > .pin223"
         to=".U9 > .pin58"
+        thickness={0.12}
+      />
+      <trace
+        name="DDR_000_U9_PATH"
+        from=".U7 > .pin175"
+        to=".U9 > .pin75"
+        thickness={0.12}
+      />
+      <trace
+        name="DDR_019_U9_PATH"
+        from=".U7 > .pin190"
+        to=".U9 > .pin60"
+        thickness={0.12}
+      />
+      <trace
+        name="DDR_020_U9_PATH"
+        from=".U7 > .pin139"
+        to=".U9 > .pin54"
+        thickness={0.12}
+      />
+      <trace
+        name="DDR_044_U9_PATH"
+        from=".U7 > .pin274"
+        to=".U9 > .pin22"
         thickness={0.12}
       />
       <differentialpair
