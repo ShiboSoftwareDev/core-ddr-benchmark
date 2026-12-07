@@ -62,7 +62,7 @@ test("H3 mask and strobes join their physical byte's constrained routing phase",
   }
 })
 
-test("A13 saved RAM-side targets retain their original series-section phase", () => {
+test("A13 RAM-side paths retain their original series-section phase", () => {
   const source = JSON.parse(gunzipSync(readFileSync(`${import.meta.dir}/../circuits/a13.json.gz`)).toString())
   const trace = source.traces.find((trace: any) => trace.nativeNet === "/DDR3 Memory/ddr-d2")
   const board = NativeDdrBoard({ source })

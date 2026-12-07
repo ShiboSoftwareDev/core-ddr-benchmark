@@ -837,14 +837,6 @@ export default function Circuit(): ReactElement {
         routingPhaseIndex={0}
         pcbAllowedLayers={["top", "bottom"]}
       />
-      <bus
-        name="Saved_length_target_1"
-        connections={["N068_ddr_d2"]}
-        routingPhaseIndex={0}
-        pcbAllowedLayers={["top", "bottom"]}
-        minLength={24.74}
-        maxLength={24.94}
-      />
       <differentialpair
         name="U200_DQS0"
         positiveConnection="N078_ddr_dqs0_"

@@ -861,16 +861,6 @@
     },
     "constraints": [
       {
-        "name": "Saved length target 1",
-        "nets": [
-          "/DDR3 Memory/ddr-d2"
-        ],
-        "sourcePath": "hardware/module.kicad_pcb",
-        "severity": "error",
-        "minLength": 24.74,
-        "maxLength": 24.94
-      },
-      {
         "name": "U200 byte0 DQ/DM to DQS (original matching)",
         "nets": [
           "/DDR3 Memory/ddr-d0",
@@ -1024,6 +1014,8 @@
       }
     ],
     "notes": [
+      "Saved KiCad tuning-pattern targets are interactive tool settings, not whole-net DRC constraints. Formal project rules and independently documented matching requirements are extracted separately.",
+      "The pinned reference files declare no numeric DDR length/skew target. No hardware maximum is inferred from an absent optional field; original-copper preservation is benchmarked separately.",
       "Necessary DQ/DM-to-DQS, P/N and address/control-to-CK relationships without published numeric budgets use this board's original measured mismatch as benchmark preservation targets. No half-H3 budgets, cross-byte equalization or unverified DQS-to-CK rule is added. All original vendor/project requirements remain separate. Full paths sum both sides of series resistors."
     ]
   },
@@ -1711,7 +1703,7 @@
       }
     ],
     "notes": [
-      "Unbounded/saturated saved tuner length targets are not routing limits.",
+      "Saved KiCad tuning-pattern targets are interactive tool settings, not whole-net DRC constraints. Formal project rules and independently documented matching requirements are extracted separately.",
       "The pinned reference files declare no numeric DDR length/skew target. No hardware maximum is inferred from an absent optional field; original-copper preservation is benchmarked separately.",
       "Use WP479's newer DDR3 endpoint-delay requirements for DQ/DM and address/control, replacing the older UG388 planar equivalents. WP479 p3/p11 explicitly removes DQS-to-CK and inter-byte DQS matching; neither is imposed. Retain UG388's 10 mil P/N PCB pair guidance, with WP479's additional 2 ps DQS-pair checks. Delay assessment uses the original stackup and bounded FPGA package skew; it is an estimate, not SI signoff."
     ],
@@ -1829,45 +1821,6 @@
         "maxLengthSkew": 0.1,
         "sourceCondition": "A.inDiffPair('DRAM_DQSL')",
         "appliedCondition": "A.inDiffPair('/i.MX6ULL MAIN/RAM DDR3/DRAM_DQSL')"
-      },
-      {
-        "name": "/i.MX6ULL MAIN/CPU/DRAM_CLK_P signed skew target",
-        "nets": [
-          "/i.MX6ULL MAIN/CPU/DRAM_CLK_P",
-          "/i.MX6ULL MAIN/CPU/DRAM_CLK_N"
-        ],
-        "sourcePath": "kicad/iMX6 Demo Board.kicad_pcb",
-        "severity": "warning",
-        "skewReference": "signed_pair",
-        "minSignedSkew": 43.0,
-        "targetSignedSkew": 43.0,
-        "maxSignedSkew": 44.0
-      },
-      {
-        "name": "/i.MX6ULL MAIN/RAM DDR3/DRAM_DQSU_P signed skew target",
-        "nets": [
-          "/i.MX6ULL MAIN/RAM DDR3/DRAM_DQSU_P",
-          "/i.MX6ULL MAIN/RAM DDR3/DRAM_DQSU_N"
-        ],
-        "sourcePath": "kicad/iMX6 Demo Board.kicad_pcb",
-        "severity": "warning",
-        "skewReference": "signed_pair",
-        "minSignedSkew": 33.5,
-        "targetSignedSkew": 33.5,
-        "maxSignedSkew": 34.0
-      },
-      {
-        "name": "/i.MX6ULL MAIN/RAM DDR3/DRAM_DQSL_P signed skew target",
-        "nets": [
-          "/i.MX6ULL MAIN/RAM DDR3/DRAM_DQSL_P",
-          "/i.MX6ULL MAIN/RAM DDR3/DRAM_DQSL_N"
-        ],
-        "sourcePath": "kicad/iMX6 Demo Board.kicad_pcb",
-        "severity": "warning",
-        "skewReference": "signed_pair",
-        "minSignedSkew": 39.3,
-        "targetSignedSkew": 39.3,
-        "maxSignedSkew": 39.8
       },
       {
         "name": "U9 clock (NXP)",
@@ -2133,6 +2086,7 @@
       }
     ],
     "notes": [
+      "Saved KiCad tuning-pattern targets are interactive tool settings, not whole-net DRC constraints. Formal project rules and independently documented matching requirements are extracted separately.",
       "NXP IMX6ULLHDG Rev 0 Table 21 byte-group strategy: 2 inch clock maximum; 5 mil CK pair, 10 mil DQS pair, 25 mil byte/address and 50 mil control matching. Use a conservative full-spread interpretation of the \u00b1 matching figures. Address/control must be 0\u2013200 mil shorter than the shortest CK; bytes must not exceed it. The alternative all-signals-to-clock strategy is not combined with this one."
     ]
   },
@@ -2142,76 +2096,6 @@
       "hardware/cm0.kicad_pro": "9e60a9fbd0f16d2d2ee73039ab8ebc801579cd1280c9705d12305779e76606ad"
     },
     "constraints": [
-      {
-        "name": "/DDR3/CLK- pair",
-        "nets": [
-          "/DDR3/CLK+",
-          "/DDR3/CLK-"
-        ],
-        "sourcePath": "hardware/cm0.kicad_pcb",
-        "severity": "error",
-        "maxLengthSkew": 0.1
-      },
-      {
-        "name": "Saved length target 2",
-        "nets": [
-          "/DDR3/A0",
-          "/DDR3/A1",
-          "/DDR3/A10",
-          "/DDR3/A11",
-          "/DDR3/A12",
-          "/DDR3/A13",
-          "/DDR3/A14",
-          "/DDR3/A15",
-          "/DDR3/A2",
-          "/DDR3/A3",
-          "/DDR3/A4",
-          "/DDR3/A5",
-          "/DDR3/A6",
-          "/DDR3/A7",
-          "/DDR3/A8",
-          "/DDR3/A9",
-          "/DDR3/BA0",
-          "/DDR3/BA1",
-          "/DDR3/BA2",
-          "/DDR3/CLK+",
-          "/DDR3/CLK-",
-          "/DDR3/ODT",
-          "/DDR3/~{CS}",
-          "/DDR3/~{RAS}",
-          "/DDR3/~{RESET}"
-        ],
-        "sourcePath": "hardware/cm0.kicad_pcb",
-        "severity": "error",
-        "minLength": 26.9,
-        "maxLength": 27.1
-      },
-      {
-        "name": "Saved length target 3",
-        "nets": [
-          "/DDR3/DQ0",
-          "/DDR3/DQ1",
-          "/DDR3/DQ11",
-          "/DDR3/DQ12",
-          "/DDR3/DQ13",
-          "/DDR3/DQ14",
-          "/DDR3/DQ15",
-          "/DDR3/DQ2",
-          "/DDR3/DQ4",
-          "/DDR3/DQ6",
-          "/DDR3/DQ9",
-          "/DDR3/DQM0",
-          "/DDR3/DQM1",
-          "/DDR3/DQS0+",
-          "/DDR3/DQS0-",
-          "/DDR3/DQS1+",
-          "/DDR3/DQS1-"
-        ],
-        "sourcePath": "hardware/cm0.kicad_pcb",
-        "severity": "error",
-        "minLength": 20.4,
-        "maxLength": 20.6
-      },
       {
         "name": "U2 byte0 DQ to DQS (Allwinner)",
         "memoryRef": "U2",
@@ -2418,7 +2302,8 @@
       }
     ],
     "notes": [
-      "Unbounded/saturated saved tuner length targets are not routing limits.",
+      "Saved KiCad tuning-pattern targets are interactive tool settings, not whole-net DRC constraints. Formal project rules and independently documented matching requirements are extracted separately.",
+      "The pinned reference files declare no numeric DDR length/skew target. No hardware maximum is inferred from an absent optional field; original-copper preservation is benchmarked separately.",
       "Allwinner H3 DDR3 layout note p2 supplies 50 mil DQ-to-DQS, 800 mil DQS-to-CK, 600 mil address/control-to-CK, and 10 mil differential-pair limits. Its DQ table does not name DQM; a separate engineering requirement covers mask matching. These planar projections do not certify the guide's equal-via-count/vertical-length requirements.",
       "Necessary DQ/DM-to-DQS, P/N and address/control-to-CK relationships without published numeric budgets use this board's original measured mismatch as benchmark preservation targets. No half-H3 budgets, cross-byte equalization or unverified DQS-to-CK rule is added. All original vendor/project requirements remain separate. Full paths sum both sides of series resistors."
     ]

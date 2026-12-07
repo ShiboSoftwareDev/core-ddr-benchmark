@@ -29,12 +29,9 @@ test("optional reference targets resolve only to their original native nets", ()
       expect(buses.every((bus) => !("routingPhaseIndex" in bus))).toBe(true)
     }
   }
-  expect(count).toBe(99)
+  expect(count).toBe(92)
   expect(getDdrRoutingBuses(fixture("h3")).every((bus) => bus.maxLengthSkew !== undefined)).toBe(true)
-  const a13 = getDdrReference("a13").constraints![0]
-  expect(a13.nets).toEqual(["/DDR3 Memory/ddr-d2"])
-  expect(a13.minLength).toBe(24.74)
-  expect(a13.maxLength).toBe(24.94)
+  expect(getDdrReference("a13").constraints!.every((target) => target.minLength === undefined && target.maxLength === undefined)).toBe(true)
   const imx6 = fixture("imx6")
   const branch = imx6.traces.find((trace: any) => trace.nativeNet.endsWith("DRAM_DATA8"))
   expect(branch.path[0]).toBe(".TP27 > .pin1")
@@ -132,21 +129,15 @@ test("repaired source selectors retain their original expressions and exact scop
   expect(imx.severity).toBe("warning")
 })
 
-test("nonzero saved skew targets keep their signed selected-to-coupled window", () => {
-  const source = fixture("imx6")
-  const offsets = getDdrReference(source.id).constraints!.filter((target) => target.skewReference === "signed_pair")
-  expect(offsets).toHaveLength(3)
-  expect(offsets.map((target) => target.targetSignedSkew)).toEqual([43, 33.5, 39.3])
-  const clock = offsets[0]
-  const measured = measureDdrConstraints(source, (trace) => trace.nativeNet === clock.nets[0] ? 54 : 10)
-    .find((target) => target.name === clock.name)!
-  expect(measured.actualSkewMm).toBe(44)
-  expect(measured.status).toBe("met")
-  const reversed = measureDdrConstraints(source, (trace) => trace.nativeNet === clock.nets[0] ? 10 : 54)
-    .find((target) => target.name === clock.name)!
-  expect(reversed.actualSkewMm).toBe(-44)
-  expect(reversed.status).toBe("exceeded")
-  expect(clock.maxLengthSkew).toBeUndefined()
+test("interactive tuning settings do not become whole-net DRC constraints", () => {
+  for (const source of fixtures) {
+    const constraints = getDdrReference(source.id).constraints!
+    expect(constraints.some((target) => target.name.startsWith("Saved length target"))).toBe(false)
+    expect(constraints.some((target) => target.skewReference === "signed_pair")).toBe(false)
+  }
+  const imx6 = getDdrReference("imx6").constraints!
+  expect(imx6.find((target) => target.name === "Length DDR BANK 0")!.minLength).toBe(44)
+  expect(imx6.find((target) => target.name === "Diff Pair Skew")!.maxLengthSkew).toBe(0.1)
 })
 
 test("reports direct pair limits and only fully specified implied skew windows", () => {
@@ -156,7 +147,7 @@ test("reports direct pair limits and only fully specified implied skew windows",
   expect(measured["U9 byte1"].maxSkewMm).toBeCloseTo(0.5)
   expect(measured["U9 address/command"].maxSkewMm).toBeCloseTo(1)
   const ice = measureDdrSkew(fixture("icepi"), () => 20.5)
-  expect(ice["U2 clock"].maxSkewMm).toBe(0.1)
+  expect(ice["U2 clock"].maxSkewMm).toBe(0.254)
   expect(ice["U2 clock"].limitBasis).toBe("explicit")
   expect(ice["U2 DQS0"].maxSkewMm).toBeLessThanOrEqual(0.2)
   expect(ice["U2 byte0"].maxSkewMm).toBe(2.54)
@@ -167,14 +158,16 @@ test("reports direct pair limits and only fully specified implied skew windows",
   expect(getDdrSkewGroups(fixture("icepi"))[0].signals).toHaveLength(11)
 })
 
-test("length targets distinguish excess from incomplete copper", () => {
-  const source = fixture("a13")
-  const excessive = measureDdrConstraints(source, () => 25)[0]
-  expect(excessive.actualMaxMm).toBe(25)
-  expect(excessive.marginMm).toBeCloseTo(-0.06)
+test("declared length targets distinguish excess from incomplete copper", () => {
+  const source = fixture("imx6")
+  const measure = (length: number | null) => measureDdrConstraints(source, () => length)
+    .find((target) => target.name === "Length DDR BANK 0")!
+  const excessive = measure(45)
+  expect(excessive.actualMaxMm).toBe(45)
+  expect(excessive.marginMm).toBeCloseTo(-0.5)
   expect(excessive.status).toBe("exceeded")
-  expect(measureDdrConstraints(source, () => 24.84)[0].status).toBe("met")
-  const missing = measureDdrConstraints(source, () => null)[0]
+  expect(measure(44.25).status).toBe("met")
+  const missing = measure(null)
   expect(missing.marginMm).toBeNull()
   expect(missing.status).toBe("incomplete")
 })
@@ -251,15 +244,15 @@ test("NXP relative windows use the shortest CK and preserve their direction", ()
   expect(shorter.find((rule) => rule.name === command.name)!.status).toBe("exceeded")
 })
 
-test("preservation windows never contradict explicit saved targets", () => {
+test("preservation windows never contradict declared routing limits", () => {
   for (const source of fixtures) for (const bus of getDdrRoutingBuses(source)) {
     if (bus.minLength !== undefined && bus.maxLength !== undefined) expect(bus.minLength).toBeLessThanOrEqual(bus.maxLength)
   }
   const source = fixture("icepi")
   const dqs = getDdrSkewGroups(source)[3].signals[0].sections[0]
   const target = getDdrRoutingBuses(source).find((bus) => bus.connections.includes(dqs[1]))!
-  expect(target.minLength).toBeGreaterThanOrEqual(20.4)
-  expect(target.maxLength).toBeLessThanOrEqual(20.6)
+  expect(target.minLength).toBeGreaterThan(0)
+  expect(target.maxLength).toBeUndefined()
   expect(target.maxLengthSkew).toBeLessThan(0.01)
   const h3 = fixture("h3")
   const strobe = getDdrSkewGroups(h3)[1].signals[0].sections[0]
