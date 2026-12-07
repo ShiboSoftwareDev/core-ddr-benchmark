@@ -95,7 +95,6 @@ for circuit in manifest["circuits"]:
             if re.match("^" + pattern + "$", net) or re.fullmatch(wildcard, net):
                 return entry["netclass"]
 
-    custom_lengths = set()
     dru_path = stem + ".kicad_dru"
     rules = read(dru_path, True)
     if cid == "butterstick":
@@ -141,49 +140,9 @@ for circuit in manifest["circuits"]:
                     options["assessmentOnly"] = True
             severity = one(rule, "severity", [severities.get(constraint[1] + "_out_of_range", "error")])[0]
             constraints.append({"name": rule[1], "nets": members, "sourcePath": dru_path, "severity": severity, **options})
-            if constraint[1] == "length":
-                custom_lengths.update(members)
 
-    windows = {}
-    saturated = False
-    for pattern in many(board, "generated"):
-        if one(pattern, "type") != ["tuning_pattern"]:
-            continue
-        net = one(pattern, "last_netname", [""])[0]
-        if net not in nets or one(pattern, "is_time_domain") == ["yes"]:
-            continue
-        mode = one(pattern, "tuning_mode", [""])[0]
-        pair = next(([signal["name"] for signal in group["signals"]] for group in groups[cid] if len(group["signals"]) == 2 and net in [signal["name"] for signal in group["signals"]]), [net])
-        if mode == "diff_pair_skew":
-            low = float(one(pattern, "target_skew_min", ["nan"])[0])
-            high = float(one(pattern, "target_skew_max", ["nan"])[0])
-            if low == -high and one(pattern, "target_skew", ["0"]) == ["0"] and len(pair) == 2:
-                constraints.append({"name": net + " pair", "nets": pair, "sourcePath": source["path"], "severity": severities.get("skew_out_of_range", "error"), "maxLengthSkew": high})
-            elif len(pair) == 2 and low <= high:
-                # KiCad's skew placer measures selected path minus coupled
-                # path, not absolute mismatch. Preserve that signed window;
-                # never reinterpret a 43 mm offset as a 43 mm max mismatch.
-                constraints.append({"name": net + " signed skew target", "nets": [net, next(member for member in pair if member != net)], "sourcePath": source["path"], "severity": severities.get("skew_out_of_range", "error"), "skewReference": "signed_pair", "minSignedSkew": low, "targetSignedSkew": float(one(pattern, "target_skew", ["0"])[0]), "maxSignedSkew": high})
-            else:
-                notes.append(net + ": tuner skew has no usable bounded differential-pair target; not applied.")
-            continue
-        if mode not in ("single", "diff_pair"):
-            continue
-        if one(pattern, "target_length") in (["2147.483647"], ["1000000"]):
-            saturated = True
-            continue
-        bounds = {prop: float(one(pattern, field)[0]) for prop, field in (("minLength", "target_length_min"), ("maxLength", "target_length_max")) if one(pattern, field)}
-        for member in pair if mode == "diff_pair" else [net]:
-            if member not in custom_lengths or one(pattern, "override_custom_rules") == ["yes"]:
-                windows.setdefault(member, []).append(bounds)
-    grouped = {}
-    for net, candidates in windows.items():
-        if candidates and candidates[0] and all(candidate == candidates[0] for candidate in candidates):
-            grouped.setdefault(tuple(candidates[0].items()), []).append(net)
-    for bounds, members in grouped.items():
-        constraints.append({"name": "Saved length target " + str(len(constraints) + 1), "nets": sorted(members), "sourcePath": source["path"], "severity": severities.get("length_out_of_range", "error"), **dict(bounds)})
-    if saturated:
-        notes.append("Unbounded/saturated saved tuner length targets are not routing limits.")
+    if any(one(pattern, "type") == ["tuning_pattern"] for pattern in many(board, "generated")):
+        notes.append("Saved KiCad tuning-pattern targets are interactive tool settings, not whole-net DRC constraints. Formal project rules and independently documented matching requirements are extracted separately.")
     if not constraints:
         notes.append("The pinned reference files declare no numeric DDR length/skew target. No hardware maximum is inferred from an absent optional field; original-copper preservation is benchmarked separately.")
     if cid == "stmp157":
