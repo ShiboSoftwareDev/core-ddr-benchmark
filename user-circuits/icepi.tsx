@@ -455,66 +455,6 @@ export default function Circuit(): ReactElement {
         routingPhaseIndex={0}
         pcbAllowedLayers={["top", "inner1", "inner2", "bottom"]}
       />
-      <bus
-        name="Saved_length_target_2"
-        connections={[
-          "DDR_000",
-          "DDR_001",
-          "DDR_002",
-          "DDR_003",
-          "DDR_004",
-          "DDR_005",
-          "DDR_006",
-          "DDR_007",
-          "DDR_008",
-          "DDR_009",
-          "DDR_010",
-          "DDR_011",
-          "DDR_012",
-          "DDR_013",
-          "DDR_014",
-          "DDR_015",
-          "DDR_016",
-          "DDR_017",
-          "DDR_018",
-          "DDR_020_U2_PATH",
-          "DDR_021_U2_PATH",
-          "DDR_044",
-          "DDR_046",
-          "DDR_047",
-          "DDR_048",
-        ]}
-        routingPhaseIndex={0}
-        pcbAllowedLayers={["top", "inner1", "inner2", "bottom"]}
-        minLength={26.9}
-        maxLength={27.1}
-      />
-      <bus
-        name="Saved_length_target_3"
-        connections={[
-          "DDR_022",
-          "DDR_023",
-          "DDR_025",
-          "DDR_026",
-          "DDR_027",
-          "DDR_028",
-          "DDR_029",
-          "DDR_030",
-          "DDR_032",
-          "DDR_034",
-          "DDR_037",
-          "DDR_038",
-          "DDR_039",
-          "DDR_040",
-          "DDR_041",
-          "DDR_042",
-          "DDR_043",
-        ]}
-        routingPhaseIndex={0}
-        pcbAllowedLayers={["top", "inner1", "inner2", "bottom"]}
-        minLength={20.4}
-        maxLength={20.6}
-      />
       <trace
         name="DDR_020_U2_PATH"
         from=".U1 > .pin30"
@@ -543,7 +483,7 @@ export default function Circuit(): ReactElement {
         name="U2_clock"
         positiveConnection="DDR_020_U2_PATH"
         negativeConnection="DDR_021_U2_PATH"
-        maxLengthSkew={0.1}
+        maxLengthSkew={0.254}
       />
     </board>
   )

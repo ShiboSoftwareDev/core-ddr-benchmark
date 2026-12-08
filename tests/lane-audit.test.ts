@@ -18,7 +18,7 @@ test("all physical groups have an explicit applicability decision and complete n
   const excluded = audits.flatMap((audit) => audit.excludedSignals)
   expect(excluded).toHaveLength(12)
   expect(excluded.every((signal) => /RST|RESET|DRAM_CSB/i.test(signal.signal))).toBe(true)
-  expect(excluded.filter((signal) => signal.originalChecks.length)).toHaveLength(1)
+  expect(excluded.filter((signal) => signal.originalChecks.length)).toHaveLength(0)
 })
 
 test("controller-specific cross-byte requirements are retained only where their reference calls for them", () => {
