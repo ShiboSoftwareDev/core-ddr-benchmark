@@ -160,14 +160,16 @@ test("reports direct pair limits and only fully specified implied skew windows",
 
 test("declared length targets distinguish excess from incomplete copper", () => {
   const source = fixture("imx6")
-  const measure = (length: number | null) => measureDdrConstraints(source, () => length)
+  const excessive = measureDdrConstraints(source, () => 45)
     .find((target) => target.name === "Length DDR BANK 0")!
-  const excessive = measure(45)
   expect(excessive.actualMaxMm).toBe(45)
   expect(excessive.marginMm).toBeCloseTo(-0.5)
   expect(excessive.status).toBe("exceeded")
-  expect(measure(44.25).status).toBe("met")
-  const missing = measure(null)
+  const withinBounds = measureDdrConstraints(source, () => 44.25)
+    .find((target) => target.name === "Length DDR BANK 0")!
+  expect(withinBounds.status).toBe("met")
+  const missing = measureDdrConstraints(source, () => null)
+    .find((target) => target.name === "Length DDR BANK 0")!
   expect(missing.marginMm).toBeNull()
   expect(missing.status).toBe("incomplete")
 })

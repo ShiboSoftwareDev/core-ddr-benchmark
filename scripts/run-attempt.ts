@@ -59,9 +59,9 @@ export async function runAttempt({
   clearInterval(memory)
   closeSync(log)
   const wallMs = performance.now() - started
-  const progress: Progress | null = existsSync(join(dir, "progress.json"))
-    ? JSON.parse(readFileSync(join(dir, "progress.json"), "utf8"))
-    : null
+  let progress: Progress | null = null
+  if (existsSync(join(dir, "progress.json")))
+    progress = JSON.parse(readFileSync(join(dir, "progress.json"), "utf8"))
   let assessment: Assessment | null = null
   if (existsSync(join(dir, "circuit.json"))) {
     const log = openSync(join(dir, "validation.log"), "w")
@@ -91,16 +91,16 @@ export async function runAttempt({
     peakRssMb,
     progress,
     assessment,
-    status: timedOut
-      ? "timeout"
-      : exitCode !== 0 || !assessment
-        ? "crashed"
-        : mode === "geometry" &&
-            progress?.renderCompleted &&
-            assessment.geometryErrors.length === 0
-          ? "geometry_only"
-          : "failed",
+    status: "failed",
   }
+  if (timedOut) return { ...row, status: "timeout" }
+  if (exitCode !== 0 || !assessment) return { ...row, status: "crashed" }
+  if (
+    mode === "geometry" &&
+    progress?.renderCompleted &&
+    assessment.geometryErrors.length === 0
+  )
+    row.status = "geometry_only"
   if (isRoutingPass(row)) row.status = "passed"
   return row
 }
