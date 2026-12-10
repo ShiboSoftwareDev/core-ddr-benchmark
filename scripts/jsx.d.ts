@@ -9,6 +9,7 @@ interface DdrElements {
   bus: Props.BusProps & Attributes
   differentialpair: Props.DifferentialPairProps & Attributes
   pcbnotetext: Props.PcbNoteTextProps & Attributes
+  hole: Props.HoleProps & Attributes
   footprint: Props.FootprintProps & Attributes
   platedhole: Props.PlatedHoleProps & Attributes
   smtpad: Props.SmtPadProps & Attributes
