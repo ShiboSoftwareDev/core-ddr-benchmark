@@ -397,6 +397,7 @@ export default function Circuit(): ReactElement {
           "N048_RAM_UDQS_",
         ]}
         routingPhaseIndex={0}
+        maxLengthSkew={1.27}
         pcbAllowedLayers={[
           "top",
           "inner1",
@@ -422,6 +423,7 @@ export default function Circuit(): ReactElement {
           "N046_RAM_UDM",
         ]}
         routingPhaseIndex={0}
+        maxLengthSkew={1.27}
         pcbAllowedLayers={[
           "top",
           "inner1",
@@ -435,6 +437,8 @@ export default function Circuit(): ReactElement {
         name="U4_clock"
         connections={["N020_RAM_CK__U4_PATH", "N021_RAM_CK__U4_PATH"]}
         routingPhaseIndex={0}
+        maxLengthSkew={2.54}
+        lengthMatchTo=".DDR3_CTRL_LM1_0"
         pcbAllowedLayers={[
           "top",
           "inner1",
@@ -569,18 +573,24 @@ export default function Circuit(): ReactElement {
       />
       <differentialpair
         name="U4_DQS0"
+        pcbTraceGap={0.089}
+        maxUncoupledLength={7.5}
         positiveConnection="N047_RAM_UDQS_"
         negativeConnection="N048_RAM_UDQS_"
         maxLengthSkew={0.254}
       />
       <differentialpair
         name="U4_DQS1"
+        pcbTraceGap={0.089}
+        maxUncoupledLength={7.5}
         positiveConnection="N041_RAM_LDQS_"
         negativeConnection="N042_RAM_LDQS_"
         maxLengthSkew={0.254}
       />
       <differentialpair
         name="U4_clock"
+        pcbTraceGap={0.089}
+        maxUncoupledLength={7.5}
         positiveConnection="N020_RAM_CK__U4_PATH"
         negativeConnection="N021_RAM_CK__U4_PATH"
         maxLengthSkew={0.254}
