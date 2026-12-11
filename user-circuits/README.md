@@ -23,7 +23,10 @@ Authored numeric bounds are declared when a public property has the same meaning
 `constraint-coverage.json` identifies mean, reference, series and delay relationships
 that remain independently assessed. Original achieved lengths are comparisons,
 not router targets. Missing routes never count as timing or physical passes.
-Coupling is not a separately verified whole-board metric in this evaluator.
+OrangeCrab declares its physical-byte and clock-reference bounds directly, plus
+0.089 mm pair gaps and a 7.5 mm uncoupled-length target. The original timing
+assessment stays unchanged. Coupling is not a separately verified whole-board
+metric in this evaluator; its PR includes a separate final-copper measurement.
 
 ```sh
 bun scripts/run.ts --core ../core --out /tmp/user-ddr-results

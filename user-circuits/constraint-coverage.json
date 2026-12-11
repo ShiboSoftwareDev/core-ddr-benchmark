@@ -188,8 +188,8 @@
     },
     {
       "requirement": "U4 byte0 DQ/DM to DQS (\u00a79.2)",
-      "handling": "assessment_only",
-      "reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+      "handling": "bus",
+      "reason": "Declare the physical byte bound directly. Its existing data-class and pair bounds are tighter, so the combined bus range enforces the original DQ/DM-to-DQS comparison."
     },
     {
       "requirement": "U4 DQS0 pair (\u00a79.7)",
@@ -198,8 +198,8 @@
     },
     {
       "requirement": "U4 byte1 DQ/DM to DQS (\u00a79.2)",
-      "handling": "assessment_only",
-      "reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+      "handling": "bus",
+      "reason": "Declare the physical byte bound directly. Its existing data-class and pair bounds are tighter, so the combined bus range enforces the original DQ/DM-to-DQS comparison."
     },
     {
       "requirement": "U4 DQS1 pair (\u00a79.7)",
@@ -217,8 +217,8 @@
     },
     {
       "requirement": "U4 address/command to CK (\u00a79.10)",
-      "handling": "assessment_only",
-      "reason": "no exact direct public bus property for this reference/mean/series/signed relationship; no numeric projection"
+      "handling": "lengthMatchTo",
+      "reason": "The named memory clock paths reference the existing control bus at the original 2.54 mm bound. Its data-class and clock-pair bounds remain unchanged."
     }
   ],
   "a13": [
