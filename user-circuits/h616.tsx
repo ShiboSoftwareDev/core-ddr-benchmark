@@ -491,6 +491,7 @@ export default function Circuit(): ReactElement {
         routingPhaseIndex={0}
         pcbAllowedLayers={["top", "inner1", "inner2", "bottom"]}
       />
+      {/* Range bounds are conservative targets; legacy source mean rules remain assessed separately. */}
       <bus
         name="ADDR_LEN"
         connections={[
@@ -512,7 +513,6 @@ export default function Circuit(): ReactElement {
           "DDR_031",
         ]}
         maxLengthSkew={6.35}
-        lengthSkewReference="mean"
         routingPhaseIndex={0}
       />
       <bus
@@ -527,7 +527,6 @@ export default function Circuit(): ReactElement {
           "DDR_013",
         ]}
         maxLengthSkew={2.54}
-        lengthSkewReference="mean"
         routingPhaseIndex={0}
       />
       <bus
@@ -544,7 +543,6 @@ export default function Circuit(): ReactElement {
           "DDR_015",
         ]}
         maxLengthSkew={2.54}
-        lengthSkewReference="mean"
         routingPhaseIndex={0}
       />
       <trace

@@ -383,6 +383,7 @@ export default function Circuit(): ReactElement {
       />
       <bus
         name="U2_byte0"
+        maxLengthSkew={1.27}
         connections={[
           "DDR_022",
           "DDR_023",
@@ -401,6 +402,7 @@ export default function Circuit(): ReactElement {
       />
       <bus
         name="U2_byte1"
+        maxLengthSkew={1.27}
         connections={[
           "DDR_024",
           "DDR_025",
@@ -469,21 +471,39 @@ export default function Circuit(): ReactElement {
       />
       <differentialpair
         name="U2_DQS0"
+        pcbTraceGap={0.1}
+        maxUncoupledLength={7.5}
         positiveConnection="DDR_040"
         negativeConnection="DDR_041"
         maxLengthSkew={0.254}
       />
       <differentialpair
         name="U2_DQS1"
+        pcbTraceGap={0.1}
+        maxUncoupledLength={7.5}
         positiveConnection="DDR_042"
         negativeConnection="DDR_043"
         maxLengthSkew={0.254}
       />
       <differentialpair
         name="U2_clock"
+        pcbTraceGap={0.1}
+        maxUncoupledLength={7.5}
         positiveConnection="DDR_020_U2_PATH"
         negativeConnection="DDR_021_U2_PATH"
         maxLengthSkew={0.254}
+      />
+      <bus
+        name="U2_byte0_mask"
+        connections={["DDR_038", "DDR_040", "DDR_041"]}
+        maxLengthSkew={0.077716}
+        routingPhaseIndex={0}
+      />
+      <bus
+        name="U2_byte1_mask"
+        connections={["DDR_039", "DDR_042", "DDR_043"]}
+        maxLengthSkew={0.218502}
+        routingPhaseIndex={0}
       />
     </board>
   )
