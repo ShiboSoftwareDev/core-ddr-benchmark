@@ -414,6 +414,7 @@ export default function Circuit(): ReactElement {
       />
       <bus
         name="U2_byte0"
+        maxLengthSkew="200mil"
         connections={[
           "DDR_000",
           "DDR_001",
@@ -432,6 +433,7 @@ export default function Circuit(): ReactElement {
       />
       <bus
         name="U2_byte1"
+        maxLengthSkew="200mil"
         connections={[
           "DDR_002",
           "DDR_003",
@@ -573,6 +575,7 @@ export default function Circuit(): ReactElement {
       />
       <differentialpair
         name="U2_clock"
+        maxLengthSkew="3mil"
         pcbTraceGap={0.1}
         maxUncoupledLength={7.5}
         positiveConnection="DDR_039_U2_PATH"
