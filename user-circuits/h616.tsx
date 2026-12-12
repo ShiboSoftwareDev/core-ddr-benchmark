@@ -414,6 +414,7 @@ export default function Circuit(): ReactElement {
       />
       <bus
         name="U2_byte0"
+        maxLengthSkew="200mil"
         connections={[
           "DDR_000",
           "DDR_001",
@@ -432,6 +433,7 @@ export default function Circuit(): ReactElement {
       />
       <bus
         name="U2_byte1"
+        maxLengthSkew="200mil"
         connections={[
           "DDR_002",
           "DDR_003",
@@ -489,6 +491,62 @@ export default function Circuit(): ReactElement {
         routingPhaseIndex={0}
         pcbAllowedLayers={["top", "inner1", "inner2", "bottom"]}
       />
+      <bus
+        name="ADDR_LEN"
+        connections={[
+          "DDR_016",
+          "DDR_017",
+          "DDR_018",
+          "DDR_019",
+          "DDR_020",
+          "DDR_021",
+          "DDR_022",
+          "DDR_023",
+          "DDR_024",
+          "DDR_025",
+          "DDR_026",
+          "DDR_027",
+          "DDR_028",
+          "DDR_029",
+          "DDR_030",
+          "DDR_031",
+        ]}
+        maxLengthSkew={6.35}
+        lengthSkewReference="mean"
+        routingPhaseIndex={0}
+      />
+      <bus
+        name="L_BYTE_LANE_LEN"
+        connections={[
+          "DDR_000",
+          "DDR_008",
+          "DDR_009",
+          "DDR_010",
+          "DDR_011",
+          "DDR_012",
+          "DDR_013",
+        ]}
+        maxLengthSkew={2.54}
+        lengthSkewReference="mean"
+        routingPhaseIndex={0}
+      />
+      <bus
+        name="H_BYTE_LANE_LEN"
+        connections={[
+          "DDR_001",
+          "DDR_002",
+          "DDR_003",
+          "DDR_004",
+          "DDR_005",
+          "DDR_006",
+          "DDR_007",
+          "DDR_014",
+          "DDR_015",
+        ]}
+        maxLengthSkew={2.54}
+        lengthSkewReference="mean"
+        routingPhaseIndex={0}
+      />
       <trace
         name="DDR_039_U2_PATH"
         from=".U1 > .pin246"
@@ -503,16 +561,23 @@ export default function Circuit(): ReactElement {
       />
       <differentialpair
         name="U2_DQS0"
+        pcbTraceGap={0.1}
+        maxUncoupledLength={7.5}
         positiveConnection="DDR_047"
         negativeConnection="DDR_046"
       />
       <differentialpair
         name="U2_DQS1"
+        pcbTraceGap={0.1}
+        maxUncoupledLength={7.5}
         positiveConnection="DDR_045"
         negativeConnection="DDR_044"
       />
       <differentialpair
         name="U2_clock"
+        maxLengthSkew="3mil"
+        pcbTraceGap={0.1}
+        maxUncoupledLength={7.5}
         positiveConnection="DDR_039_U2_PATH"
         negativeConnection="DDR_038_U2_PATH"
       />
