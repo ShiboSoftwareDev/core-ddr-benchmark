@@ -25,6 +25,11 @@ Authored numeric bounds are declared when an equivalent public property exists.
 [Constraint coverage](user-circuits/constraint-coverage.json) identifies mean,
 reference, series and delay relationships that remain assessment-only. Achieved
 lengths on the original PCB are comparison measurements, never routing hints.
+H616 requests the existing `maxLengthSkew` range bound at the original numeric
+limits. This is a conservative design target: the original KiCad 8 mean-based
+rules remain separate source assessments. No mean-reference API is required,
+and a legacy source-rule pass is not reported as proof of range matching.
+
 All applicable source rules still run against exported copper. Missing paths
 remain incomplete; they do not pass skew or physical completion checks.
 
