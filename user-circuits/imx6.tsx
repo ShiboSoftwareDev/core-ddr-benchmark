@@ -639,18 +639,24 @@ export default function Circuit(): ReactElement {
         thickness={0.12}
       />
       <differentialpair
+        pcbTraceGap={0.119}
+        maxUncoupledLength={7.5}
         name="U9_DQS0"
         positiveConnection="DDR_049_U9_PATH"
         negativeConnection="DDR_048_U9_PATH"
         maxLengthSkew={0.254}
       />
       <differentialpair
+        pcbTraceGap={0.119}
+        maxUncoupledLength={7.5}
         name="U9_DQS1"
         positiveConnection="DDR_051_U9_PATH"
         negativeConnection="DDR_050_U9_PATH"
         maxLengthSkew={0.254}
       />
       <differentialpair
+        pcbTraceGap={0.119}
+        maxUncoupledLength={7.5}
         name="U9_clock"
         positiveConnection="DDR_022_U9_PATH"
         negativeConnection="DDR_021_U9_PATH"
