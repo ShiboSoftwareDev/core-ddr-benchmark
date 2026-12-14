@@ -841,16 +841,43 @@ export default function Circuit(): ReactElement {
         name="U200_DQS0"
         positiveConnection="N078_ddr_dqs0_"
         negativeConnection="N079_ddr_dqs0_"
+        pcbTraceGap={0.1249}
+        maxUncoupledLength={7.5}
       />
       <differentialpair
         name="U200_DQS1"
         positiveConnection="N080_ddr_dqs1_"
         negativeConnection="N081_ddr_dqs1_"
+        pcbTraceGap={0.1249}
+        maxUncoupledLength={7.5}
       />
       <differentialpair
         name="U200_clock"
         positiveConnection="N057_ddr_ck_"
         negativeConnection="N058_ddr_ck_"
+        pcbTraceGap={0.1249}
+        maxUncoupledLength={7.5}
+      />
+      <differentialpair
+        name="U100_DQS0"
+        positiveConnection="N088_dqs0_"
+        negativeConnection="N089_dqs0_"
+        pcbTraceGap={0.1249}
+        maxUncoupledLength={7.5}
+      />
+      <differentialpair
+        name="U100_DQS1"
+        positiveConnection="N090_dqs1_"
+        negativeConnection="N091_dqs1_"
+        pcbTraceGap={0.1249}
+        maxUncoupledLength={7.5}
+      />
+      <differentialpair
+        name="U100_clock"
+        positiveConnection="N019_ck_"
+        negativeConnection="N020_ck_"
+        pcbTraceGap={0.1249}
+        maxUncoupledLength={7.5}
       />
     </board>
   )
