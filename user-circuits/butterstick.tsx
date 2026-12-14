@@ -49,6 +49,10 @@ export default function Circuit(): ReactElement {
           ".U11 > .pin21",
           "DDR_052_U11_PATH",
           "DDR_053_U11_PATH",
+          "DDR_045_U12_PATH",
+          "DDR_046_U12_PATH",
+          "DDR_052_U12_PATH",
+          "DDR_053_U12_PATH",
           "DDR_020_U11_PATH",
           "DDR_021_U11_PATH",
           ".U11 > .pin75",
@@ -499,10 +503,10 @@ export default function Circuit(): ReactElement {
       <bus
         name="U12_inter_byte_DQS___9_9_"
         connections={[
-          "DDR_046_U11_PATH",
-          "DDR_045_U11_PATH",
-          "DDR_053_U11_PATH",
-          "DDR_052_U11_PATH",
+          "DDR_046_U12_PATH",
+          "DDR_045_U12_PATH",
+          "DDR_053_U12_PATH",
+          "DDR_052_U12_PATH",
         ]}
         routingPhaseIndex={0}
         pcbAllowedLayers={["top", "inner2", "inner5", "inner6", "bottom"]}
@@ -556,28 +560,76 @@ export default function Circuit(): ReactElement {
         to=".U12 > .pin58"
         thickness={0.089}
       />
+      <trace
+        name="DDR_045_U12_PATH"
+        from=".U4 > .pin286"
+        to=".U12 > .pin39"
+        thickness={0.089}
+      />
+      <trace
+        name="DDR_046_U12_PATH"
+        from=".U4 > .pin307"
+        to=".U12 > .pin33"
+        thickness={0.089}
+      />
+      <trace
+        name="DDR_052_U12_PATH"
+        from=".U4 > .pin235"
+        to=".U12 > .pin10"
+        thickness={0.089}
+      />
+      <trace
+        name="DDR_053_U12_PATH"
+        from=".U4 > .pin254"
+        to=".U12 > .pin16"
+        thickness={0.089}
+      />
       <differentialpair
+        pcbTraceGap={0.0889}
+        maxUncoupledLength={7.5}
         name="U11_DQS0"
         positiveConnection="DDR_046_U11_PATH"
         negativeConnection="DDR_045_U11_PATH"
         maxLengthSkew={0.254}
       />
       <differentialpair
+        pcbTraceGap={0.0889}
+        maxUncoupledLength={7.5}
         name="U11_DQS1"
         positiveConnection="DDR_053_U11_PATH"
         negativeConnection="DDR_052_U11_PATH"
         maxLengthSkew={0.254}
       />
       <differentialpair
+        pcbTraceGap={0.0889}
+        maxUncoupledLength={7.5}
         name="U11_clock"
         positiveConnection="DDR_021_U11_PATH"
         negativeConnection="DDR_020_U11_PATH"
         maxLengthSkew={0.254}
       />
       <differentialpair
+        pcbTraceGap={0.0889}
+        maxUncoupledLength={7.5}
         name="U12_clock"
         positiveConnection="DDR_023_U12_PATH"
         negativeConnection="DDR_022_U12_PATH"
+        maxLengthSkew={0.254}
+      />
+      <differentialpair
+        name="U12_DQS0"
+        positiveConnection="DDR_046_U12_PATH"
+        negativeConnection="DDR_045_U12_PATH"
+        pcbTraceGap={0.0889}
+        maxUncoupledLength={7.5}
+        maxLengthSkew={0.254}
+      />
+      <differentialpair
+        name="U12_DQS1"
+        positiveConnection="DDR_053_U12_PATH"
+        negativeConnection="DDR_052_U12_PATH"
+        pcbTraceGap={0.0889}
+        maxUncoupledLength={7.5}
         maxLengthSkew={0.254}
       />
     </board>
