@@ -1,3 +1,4 @@
+import { getViaDepthMeasurer } from "./via-depth"
 import { arePortsConnected, getNetSourceTraces } from "./connectivity"
 import { createCopperPathMeasurer } from "./path-length"
 import { measureDdrSkew } from "./ddr-skew"
@@ -25,7 +26,12 @@ const geometryErrors: string[] = []
 const netWidthTraces: any[] = []
 const netWidthRoutes: any[] = []
 const vias = json.filter((e: any) => e.type === "pcb_via")
-const pathLengths = new Map<string, (from: string, to: string) => number | null>()
+const stackup = json.find((e: any) => e.type === "pcb_stackup")
+const viaDepth = stackup && getViaDepthMeasurer(stackup)
+type NetName = string
+type MeasurePath = (from: string, to: string) => number | null
+const pathLengths = new Map<NetName, MeasurePath>()
+const timingPathLengths = new Map<NetName, MeasurePath>()
 const packagePathLengths = new Map<string, (from: string, to: string) => LengthBounds | null>()
 const delayPaths = new Map<string, (from: string, to: string) => number | null>()
 
@@ -77,15 +83,19 @@ for (const requested of source.traces) {
     || !arePortsConnected(expectedPortIds, netRoutes, ports, vias)) {
     unconnected.push(requested.name)
   } else {
-    const measure = createCopperPathMeasurer(netRoutes, new Map([...ports].filter(([id]) => memberPortIds.has(id))), vias)
+    const connectedPorts = new Map([...ports].filter(([id]) => memberPortIds.has(id)))
+    // The historical board comparison is planar. For timing constraints,
+    // independently measure the emitted copper with the supplied stackup.
+    const measure = createCopperPathMeasurer(netRoutes, connectedPorts, vias)
+    const measureTiming = viaDepth ? createCopperPathMeasurer(netRoutes, connectedPorts, vias, viaDepth) : measure
     const ids = new Map<string, string>(requested.path.map((selector: string, index: number) => [selector, expectedPortIds[index]]))
     pathLengths.set(requested.name, (from, to) => measure(ids.get(from)!, ids.get(to)!))
+    timingPathLengths.set(requested.name, (from, to) => measureTiming(ids.get(from)!, ids.get(to)!))
     if (source.id === "glider") {
-      const delay = createCopperPathMeasurer(netRoutes, new Map([...ports].filter(([id]) => memberPortIds.has(id))), vias, gliderViaDelayPs, gliderWireDelayPsPerMm)
+      const delay = createCopperPathMeasurer(netRoutes, connectedPorts, vias, gliderViaDelayPs, gliderWireDelayPsPerMm)
       delayPaths.set(requested.name, (from, to) => delay(ids.get(from)!, ids.get(to)!))
     }
     if (source.id === "stmp157") {
-      const connectedPorts = new Map([...ports].filter(([id]) => memberPortIds.has(id)))
       const lower = createCopperPathMeasurer(netRoutes, connectedPorts, vias, (from, to) => stm32ViaDepthBounds(from, to)[0])
       const upper = createCopperPathMeasurer(netRoutes, connectedPorts, vias, (from, to) => stm32ViaDepthBounds(from, to)[1])
       packagePathLengths.set(requested.name, (from, to) => {
@@ -123,8 +133,8 @@ for (const trace of routes) for (let i=1;i<trace.route.length;i++) {
 const ddrSkew = measureDdrSkew(source, ([net, from, to]) => pathLengths.get(net)?.(from, to) ?? null)
 const ddrConstraints = measureDdrConstraints(source, (trace, memoryRef) => {
   const [from, to] = getDdrNetEndpoints(source, trace, memoryRef)
-  return pathLengths.get(trace.name)?.(from, to) ?? null
-}, ([net, from, to]) => pathLengths.get(net)?.(from, to) ?? null)
+  return timingPathLengths.get(trace.name)?.(from, to) ?? null
+}, ([net, from, to]) => timingPathLengths.get(net)?.(from, to) ?? null)
 const constraintErrors = ddrConstraints.filter((constraint) => constraint.status === "exceeded" && (constraint.severity ?? "error") === "error")
   .map((constraint) => ({ type: "ddr_constraint_error", message: `${constraint.name}: ${constraint.basis === "original_matching" ? "original matching" : constraint.basis === "engineering_target" ? "engineering" : "reference"} target exceeded by ${(-constraint.marginMm!).toFixed(6)} mm` }))
 const matchingErrors = Object.entries(ddrSkew).filter(([, group]) => group.matchingStatus === "regressed" && !group.preservationComparisonOnly)
