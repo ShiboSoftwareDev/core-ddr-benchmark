@@ -13,6 +13,7 @@ export default function Circuit(): ReactElement {
       width={85}
       height={55.999999999999986}
       layers={4}
+      fabricatorPreset="jlcpcb_standard"
       schematicDisabled
       autorouter="auto_local"
       isViaInPadAllowed={false}
@@ -486,7 +487,7 @@ export default function Circuit(): ReactElement {
         maxLengthSkew={0.254}
       />
       <differentialpair
-        name="U2_clock"
+        name="U2_clock_pair"
         pcbTraceGap={0.1}
         maxUncoupledLength={7.5}
         positiveConnection="DDR_020_U2_PATH"

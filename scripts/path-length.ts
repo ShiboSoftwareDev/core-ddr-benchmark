@@ -56,7 +56,13 @@ export function createCopperPathMeasurer(
   for (const via of vias) {
     if (!via.pcb_trace_id || !routeIds.has(via.pcb_trace_id)) continue
     const viaNodes = via.layers.map((layer) => node({ x: via.x, y: via.y, layer }))
-    for (const current of viaNodes) link(viaNodes[0], current, viaDepthMm(nodes[viaNodes[0]].layer, nodes[current].layer))
+    // A branch may enter and leave on two inner layers. Going through the
+    // first listed layer would count unused barrel on the way out and back.
+    for (const [index, start] of viaNodes.entries()) {
+      for (const end of viaNodes.slice(index + 1)) {
+        link(start, end, viaDepthMm(nodes[start].layer, nodes[end].layer))
+      }
+    }
   }
   for (const [sourcePortId, port] of ports) {
     const portNodes = port.layers.map((layer) => node({ ...port, layer }))
