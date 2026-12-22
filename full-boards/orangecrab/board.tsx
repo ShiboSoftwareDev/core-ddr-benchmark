@@ -47,8 +47,10 @@ const singlePinNets = remaining.filter((net) => net.path.length === 1)
 
 export default function OrangeCrab({
   memoryOnly = false,
+  ddrSignalLayers,
 }: {
   memoryOnly?: boolean
+  ddrSignalLayers?: BusProps["pcbAllowedLayers"]
 }) {
   const memoryPhase = memoryOnly ? 0 : 1
   return (
@@ -78,7 +80,7 @@ export default function OrangeCrab({
         parts={source.parts}
         outline={source.outline}
       />
-      <Memory nets={memory} phaseIndex={memoryPhase} />
+      <Memory nets={memory} phaseIndex={memoryPhase} layers={ddrSignalLayers} />
       <autoroutingphase
         name="REMAINING"
         phaseIndex={memoryPhase + 1}

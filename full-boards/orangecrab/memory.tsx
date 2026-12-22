@@ -1,9 +1,9 @@
+import type { BusProps } from "@tscircuit/props"
 import { readFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
 import { Fragment } from "react"
 import type { BoardNet } from "./board"
 
-const layers = ["top", "inner2", "inner3", "inner4", "bottom"] as const
 const clock = ["N020_RAM_CK__U4_PATH", "N021_RAM_CK__U4_PATH"]
 // The schematic calls the strobe wired to U4's low byte UDQS. Follow the
 // memory balls for the byte checks and keep the KiCad classes separately.
@@ -108,20 +108,37 @@ const benchmark: { traces: Pick<BoardNet, "nativeNet" | "name">[] } =
     ).toString(),
   )
 
+function getClockTerminals(net: BoardNet) {
+  const fpga = net.path.find((port) => port.startsWith(".U3 > "))
+  const ram = net.path.find((port) => port.startsWith(".U4 > "))
+  const resistor = net.path.find((port) => port.startsWith(".R"))
+  if (!fpga || !ram || !resistor || net.path.length !== 3) {
+    throw new Error(`Invalid clock terminals on ${net.nativeNet}`)
+  }
+  return { fpga, ram, resistor }
+}
+
 export function Memory({
   nets,
   phaseIndex,
+  layers = ["top", "inner2", "inner3", "inner4", "bottom"],
 }: {
   nets: BoardNet[]
   phaseIndex: number
+  layers?: BusProps["pcbAllowedLayers"]
 }) {
   const byNet = new Map(nets.map((net) => [net.nativeNet, net]))
   const ordered = benchmark.traces.map(({ nativeNet, name }) => {
     const net = byNet.get(nativeNet)
     if (!net) throw new Error(`Missing memory net ${nativeNet}`)
+    if (!clock.includes(name + "_U4_PATH") && net.path.length !== 2) {
+      throw new Error(`Expected two terminals on ${nativeNet}`)
+    }
+    byNet.delete(nativeNet)
     return { ...net, name }
   })
-  if (ordered.length !== nets.length) throw new Error("Unexpected memory net")
+  if (byNet.size || ordered.length !== nets.length)
+    throw new Error("Unexpected memory net")
   const clockNets = ordered.filter((net) =>
     clock.includes(net.name + "_U4_PATH"),
   )
@@ -136,7 +153,7 @@ export function Memory({
       {ordered.map((net) => {
         const { name } = net
         if (clockNets.includes(net)) {
-          const [resistor, fpga, ram] = net.path
+          const { resistor, fpga, ram } = getClockTerminals(net)
           return (
             <Fragment key={name}>
               <net
@@ -171,16 +188,19 @@ export function Memory({
           />
         </Fragment>
       ))}
-      {clockNets.map((net) => (
-        <Fragment key={net.name}>
-          <trace
-            name={net.name + "_U4_PATH"}
-            from={net.path[1]}
-            to={net.path[2]}
-            thickness={net.width}
-          />
-        </Fragment>
-      ))}
+      {clockNets.map((net) => {
+        const { fpga, ram } = getClockTerminals(net)
+        return (
+          <Fragment key={net.name}>
+            <trace
+              name={net.name + "_U4_PATH"}
+              from={fpga}
+              to={ram}
+              thickness={net.width}
+            />
+          </Fragment>
+        )
+      })}
       {pairs.map(({ name, signals }) => (
         <Fragment key={name}>
           <differentialpair
