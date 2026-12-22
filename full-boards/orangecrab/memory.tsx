@@ -108,7 +108,13 @@ const benchmark: { traces: Pick<BoardNet, "nativeNet" | "name">[] } =
     ).toString(),
   )
 
-export function Memory({ nets }: { nets: BoardNet[] }) {
+export function Memory({
+  nets,
+  phaseIndex,
+}: {
+  nets: BoardNet[]
+  phaseIndex: number
+}) {
   const byNet = new Map(nets.map((net) => [net.nativeNet, net]))
   const ordered = benchmark.traces.map(({ nativeNet, name }) => {
     const net = byNet.get(nativeNet)
@@ -123,7 +129,7 @@ export function Memory({ nets }: { nets: BoardNet[] }) {
     <>
       <autoroutingphase
         name="BUSES"
-        phaseIndex={0}
+        phaseIndex={phaseIndex}
         autorouter="bus_lanes"
         connections={[...new Set(groups.flatMap((group) => group.connections))]}
       />
@@ -137,7 +143,7 @@ export function Memory({ nets }: { nets: BoardNet[] }) {
                 name={name}
                 connectsTo={[fpga, resistor, ram]}
                 nominalTraceWidth={net.width}
-                routingPhaseIndex={1}
+                routingPhaseIndex={phaseIndex + 1}
               />
             </Fragment>
           )
@@ -149,7 +155,9 @@ export function Memory({ nets }: { nets: BoardNet[] }) {
               from={net.path[0]}
               to={net.path[1]}
               thickness={net.width}
-              routingPhaseIndex={net.nativeNet === "RAM_RESET#" ? 1 : undefined}
+              routingPhaseIndex={
+                net.nativeNet === "RAM_RESET#" ? phaseIndex + 1 : undefined
+              }
             />
           </Fragment>
         )
@@ -158,7 +166,7 @@ export function Memory({ nets }: { nets: BoardNet[] }) {
         <Fragment key={group.name}>
           <bus
             {...group}
-            routingPhaseIndex={0}
+            routingPhaseIndex={phaseIndex}
             pcbAllowedLayers={[...layers]}
           />
         </Fragment>

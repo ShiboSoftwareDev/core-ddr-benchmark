@@ -50,6 +50,7 @@ export default function OrangeCrab({
 }: {
   memoryOnly?: boolean
 }) {
+  const memoryPhase = memoryOnly ? 0 : 1
   return (
     <board
       title="OrangeCrab r0.2.1 — spaced peripheral placement"
@@ -77,10 +78,10 @@ export default function OrangeCrab({
         parts={source.parts}
         outline={source.outline}
       />
-      <Memory nets={memory} />
+      <Memory nets={memory} phaseIndex={memoryPhase} />
       <autoroutingphase
         name="REMAINING"
-        phaseIndex={1}
+        phaseIndex={memoryPhase + 1}
         autorouter="auto_local"
       />
       {!memoryOnly &&
@@ -88,7 +89,7 @@ export default function OrangeCrab({
           <Fragment key={phase}>
             <autoroutingphase
               name={phase}
-              phaseIndex={phaseIndex + 3}
+              phaseIndex={phaseIndex + 4}
               autorouter="auto_local"
               connections={remaining
                 .filter((net) => net.group === phase)
@@ -103,7 +104,7 @@ export default function OrangeCrab({
             connectsTo={net.path}
             nominalTraceWidth={net.width}
             routingPhaseIndex={
-              memoryOnly ? undefined : phases.indexOf(net.group) + 3
+              memoryOnly ? undefined : phases.indexOf(net.group) + 4
             }
           />
         </Fragment>
