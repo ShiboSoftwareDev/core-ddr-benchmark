@@ -3,6 +3,7 @@ import { Fragment } from "react"
 import type { NativePartData } from "../native-part"
 
 type GroundPlaneProps = {
+  route: boolean
   net: {
     name: string
     width: number
@@ -12,11 +13,7 @@ type GroundPlaneProps = {
   outline: NonNullable<BoardProps["outline"]>
 }
 
-export function GroundPlane({
-  net,
-  parts,
-  outline,
-}: GroundPlaneProps) {
+export function GroundPlane({ route, net, parts, outline }: GroundPlaneProps) {
   const surfacePorts = new Set(
     parts.flatMap((part) =>
       part.pads
@@ -53,14 +50,16 @@ export function GroundPlane({
         unbroken
         useThermalReliefs={false}
       />
-      <autoroutingphase
-        name="ground"
-        phaseIndex={0}
-        autorouter="fanout"
-        connections={escapes.map(({ traceName }) => traceName)}
-        fanoutPourNetMap={{ inner1: net.name }}
-        fanoutRoutingLayers={["inner1"]}
-      />
+      {route && (
+        <autoroutingphase
+          name="ground"
+          phaseIndex={2}
+          autorouter="fanout"
+          connections={escapes.map(({ traceName }) => traceName)}
+          fanoutPourNetMap={{ inner1: net.name }}
+          fanoutRoutingLayers={["inner1"]}
+        />
+      )}
       {escapes.map(({ selector, traceName }) => (
         <Fragment key={traceName}>
           <trace
@@ -68,7 +67,7 @@ export function GroundPlane({
             from={selector}
             to={`net.${net.name}`}
             thickness={0.089}
-            routingPhaseIndex={0}
+            routingPhaseIndex={route ? 2 : undefined}
           />
         </Fragment>
       ))}

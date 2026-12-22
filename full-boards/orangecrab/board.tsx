@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
 import { Fragment } from "react"
 import { NativePart, type NativePartData } from "../native-part"
+import { Memory } from "./memory"
 import { GroundPlane } from "./ground-plane"
 
-type BoardNet = {
+export type BoardNet = {
   nativeNet: string
   endpoints: { ref: string; pin: string }[]
   name: string
@@ -35,14 +36,20 @@ const source: OrangeCrabSource = JSON.parse(
     readFileSync(new URL("./source.json.gz", import.meta.url)),
   ).toString(),
 )
-const byteGroups = ["byte0", "byte1"]
-const phases = [...byteGroups, "remaining", "other_signals", "power"]
+const phases = ["other_signals", "power"]
 const ground = source.traces.find((net) => net.nativeNet === "GND")!
-const signalAndPowerNets = source.traces.filter((net) => net !== ground)
-const routableNets = signalAndPowerNets.filter((net) => net.path.length > 1)
-const singlePinNets = signalAndPowerNets.filter((net) => net.path.length === 1)
+const memory = source.traces.filter((net) => net.nativeNet.startsWith("RAM_"))
+const remaining = source.traces.filter(
+  (net) => net !== ground && !memory.includes(net),
+)
+const routableNets = remaining.filter((net) => net.path.length > 1)
+const singlePinNets = remaining.filter((net) => net.path.length === 1)
 
-export default function OrangeCrab() {
+export default function OrangeCrab({
+  memoryOnly = false,
+}: {
+  memoryOnly?: boolean
+}) {
   return (
     <board
       title="OrangeCrab r0.2.1 — spaced peripheral placement"
@@ -65,43 +72,39 @@ export default function OrangeCrab() {
         <NativePart key={part.name} part={part} />
       ))}
       <GroundPlane
+        route={!memoryOnly}
         net={ground}
         parts={source.parts}
         outline={source.outline}
       />
-      {phases.map((phase, phaseIndex) => (
-        <Fragment key={phase}>
-          <autoroutingphase
-            name={phase}
-            phaseIndex={phaseIndex + 1}
-            autorouter={byteGroups.includes(phase) ? "bus_lanes" : "auto_local"}
-            connections={signalAndPowerNets
-              .filter((net) => net.group === phase)
-              .flatMap((net) => net.path)}
-          />
-        </Fragment>
-      ))}
+      <Memory nets={memory} />
+      <autoroutingphase
+        name="REMAINING"
+        phaseIndex={1}
+        autorouter="auto_local"
+      />
+      {!memoryOnly &&
+        phases.map((phase, phaseIndex) => (
+          <Fragment key={phase}>
+            <autoroutingphase
+              name={phase}
+              phaseIndex={phaseIndex + 3}
+              autorouter="auto_local"
+              connections={remaining
+                .filter((net) => net.group === phase)
+                .flatMap((net) => net.path)}
+            />
+          </Fragment>
+        ))}
       {routableNets.map((net) => (
         <Fragment key={net.name}>
           <net
             name={net.name}
             connectsTo={net.path}
             nominalTraceWidth={net.width}
-            routingPhaseIndex={phases.indexOf(net.group) + 1}
-          />
-        </Fragment>
-      ))}
-      {byteGroups.map((byte, phaseIndex) => (
-        <Fragment key={byte}>
-          <bus
-            name={`DDR_BUS_${byte}`}
-            routingPhaseIndex={phaseIndex + 1}
-            pcbAllowedLayers={source.signalLayers?.filter(
-              (layer) => layer !== "inner1",
-            )}
-            connections={routableNets
-              .filter((net) => net.group === byte)
-              .map((net) => net.path[0])}
+            routingPhaseIndex={
+              memoryOnly ? undefined : phases.indexOf(net.group) + 3
+            }
           />
         </Fragment>
       ))}
