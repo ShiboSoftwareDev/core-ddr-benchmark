@@ -3,6 +3,7 @@ import { Fragment } from "react"
 import type { NativePartData } from "../native-part"
 
 type GroundPlaneProps = {
+  route: boolean
   net: {
     name: string
     width: number
@@ -12,16 +13,13 @@ type GroundPlaneProps = {
   outline: NonNullable<BoardProps["outline"]>
 }
 
-export function GroundPlane({
-  net,
-  parts,
-  outline,
-}: GroundPlaneProps) {
-  const surfacePorts = new Set(
+export function GroundPlane({ route, net, parts, outline }: GroundPlaneProps) {
+  type PortSelector = string
+  const surfacePorts = new Map<PortSelector, NativePartData["layer"]>(
     parts.flatMap((part) =>
       part.pads
-        .filter((pad) => pad.kind === "smd")
-        .map((pad) => `.${part.name} > .${pad.pin}`),
+        .filter((pad) => pad.kind === "smd" && pad.pin)
+        .map((pad) => [`.${part.name} > .${pad.pin}`, part.layer] as const),
     ),
   )
   const groundPorts = net.endpoints.map(({ ref, pin }) => ({
@@ -35,6 +33,9 @@ export function GroundPlane({
     ({ selector }) => !surfacePorts.has(selector),
   )
 
+  // The back-side decouplers have to escape before signal vias fence
+  // them in. Leave the top-side package grid to Bus Lanes first.
+  const phases = { bottom: 0, top: 3 }
   return (
     <>
       <net
@@ -53,14 +54,21 @@ export function GroundPlane({
         unbroken
         useThermalReliefs={false}
       />
-      <autoroutingphase
-        name="ground"
-        phaseIndex={0}
-        autorouter="fanout"
-        connections={escapes.map(({ traceName }) => traceName)}
-        fanoutPourNetMap={{ inner1: net.name }}
-        fanoutRoutingLayers={["inner1"]}
-      />
+      {route &&
+        (["bottom", "top"] as const).map((side) => (
+          <Fragment key={side}>
+            <autoroutingphase
+              name={`ground_${side}`}
+              phaseIndex={phases[side]}
+              autorouter="fanout"
+              connections={escapes
+                .filter(({ selector }) => surfacePorts.get(selector) === side)
+                .map(({ traceName }) => traceName)}
+              fanoutPourNetMap={{ inner1: net.name }}
+              fanoutRoutingLayers={["inner1"]}
+            />
+          </Fragment>
+        ))}
       {escapes.map(({ selector, traceName }) => (
         <Fragment key={traceName}>
           <trace
@@ -68,7 +76,9 @@ export function GroundPlane({
             from={selector}
             to={`net.${net.name}`}
             thickness={0.089}
-            routingPhaseIndex={0}
+            routingPhaseIndex={
+              route ? phases[surfacePorts.get(selector)!] : undefined
+            }
           />
         </Fragment>
       ))}

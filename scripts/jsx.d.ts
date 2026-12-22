@@ -1,6 +1,7 @@
 import type * as Props from "@tscircuit/props"
 import type { Attributes } from "react"
 interface DdrElements {
+  differentialpair: Props.DifferentialPairProps & Attributes
   board: Props.BoardProps & Attributes
   copperpour: Props.CopperPourProps & Attributes
   autoroutingphase: Props.AutoroutingPhaseProps & Attributes
