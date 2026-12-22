@@ -3,6 +3,9 @@ import type { Attributes } from "react"
 interface DdrElements {
   fanout: Props.BreakoutProps & Attributes
   board: Props.BoardProps & Attributes
+  copperpour: Props.CopperPourProps & Attributes
+  hole: Props.HoleProps & Attributes
+  keepout: Props.PcbKeepoutProps & Attributes
   autoroutingphase: Props.AutoroutingPhaseProps & Attributes
   trace: Props.TraceProps & Attributes
   net: Props.NetProps & Attributes
