@@ -23,11 +23,10 @@ Tested on Linux with Bun 1.4.3, GCC 14 (C++20), GNU timeout and Python with Shap
 
 ```sh
 bash run.sh ../../results/orangecrab
-bun test ./*.test.ts
 ../../node_modules/.bin/tsc -p tsconfig.json
 ```
 
-The script builds the grid executable, allows up to 300 seconds for the Core render, then checks the exported board. Run `bash verify.sh ../../results/orangecrab` to repeat the checks without routing. The runner reads no previous routes.
+The script builds the grid executable, runs all six focused tests, allows up to 300 seconds for the Core render, then checks the exported board. Run `bash verify.sh ../../results/orangecrab` to repeat the checks without routing. The runner reads no previous routes. The three native checks use the `.check.ts` suffix so a normal `bun test` in a fresh checkout works without a C++ compiler.
 
 ## How it works
 
