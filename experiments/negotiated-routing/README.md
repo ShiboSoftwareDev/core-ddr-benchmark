@@ -1,4 +1,27 @@
-# Full-board OrangeCrab routing experiment
+# Full-board OrangeCrab routing
+
+## Native Core run
+
+[run-native.ts](run-native.ts) renders the original [50.80 × 22.86 mm board](../../full-boards/orangecrab) with a plain `Circuit`. It records the bus request and reads terminal groups from the emitted circuit for the existing checks. It supplies no routes or platform overrides.
+
+| [Core main at 7e37bce](https://github.com/tscircuit/core/commit/7e37bce1ec36549fb333446c5505e7ae6dd4581f) | [Shared routing plan](https://github.com/tscircuit/core/pull/6352) |
+|---|---|
+| ![Placement after Fanout stopped](snapshots/native-before.png) | ![Native board with DDR highlighted](snapshots/native-board.png) |
+| Fanout reached 44 of 51 bottom ground escapes and committed no traces. | All 152 nets connected. |
+
+[Inspect the native DDR copper by layer](snapshots/native-layers.png)
+
+Use sibling checkouts of this repository, [Core](https://github.com/tscircuit/core/commit/35a40b1ec3038c512f4b62e5bda717a86e218e5e) and [Bus Lanes](https://github.com/tscircuit/bus-lanes-solver/commit/332815365602ac409e81242f3789b66372b5e6d8). Install dependencies in each, including Core’s pinned solver builds. Use Bun 1.4.3, GNU timeout, Python with Shapely 2 and a fresh output directory. From this directory run
+
+```sh
+mkdir -p ../../results
+timeout -k 4s 300s bun --tsconfig-override=../../../core/tsconfig.json run-native.ts ../../results/native
+bash verify.sh ../../results/native
+```
+
+The check found 152/152 nets connected, 451 vias, zero opens or shorts, 10/10 planar length checks and 3/3 pair limits met. The most exposed conductor had 6.67 mm uncoupled against a 7.5 mm limit. Only inner1 is reserved for ground. The reference board dedicates inner3 and inner4 to supply and ground, where this fixture routes 28 timed paths. These checks cover geometry and connectivity only.
+
+## Earlier platform experiment
 
 This opt-in runner routes [OrangeCrab r0.2.1](../../full-boards/orangecrab) from the TSX placement and netlist. Core delegates its local routing stages to a custom platform adapter. Importing the fixture by itself still uses the normal routers. The experiment is separate from the ten DDR benchmarks.
 
@@ -6,7 +29,7 @@ This opt-in runner routes [OrangeCrab r0.2.1](../../full-boards/orangecrab) from
 
 [Inspect the DDR traces by layer](snapshots/layers.png)
 
-## Reproduce
+### Reproduce the platform experiment
 
 Use sibling checkouts with their dependencies installed. These revisions reproduce the circuit JSON used for the snapshots.
 
