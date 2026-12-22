@@ -4,7 +4,10 @@
 
 [run-native.ts](run-native.ts) renders the original [50.80 × 22.86 mm board](../../full-boards/orangecrab) with a plain `Circuit`. It records the bus request and reads terminal groups from the emitted circuit for the existing checks. It supplies no routes or platform overrides.
 
-![Native board with DDR highlighted](snapshots/native-board.png)
+| [Core main at 7e37bce](https://github.com/tscircuit/core/commit/7e37bce1ec36549fb333446c5505e7ae6dd4581f) | [Shared routing plan](https://github.com/tscircuit/core/pull/6352) |
+|---|---|
+| ![Placement after Fanout stopped](snapshots/native-before.png) | ![Native board with DDR highlighted](snapshots/native-board.png) |
+| Fanout reached 44 of 51 bottom ground escapes and committed no traces. | All 152 nets connected. |
 
 [Inspect the native DDR copper by layer](snapshots/native-layers.png)
 

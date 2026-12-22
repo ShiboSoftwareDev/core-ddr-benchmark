@@ -60,6 +60,11 @@ await circuit.renderUntilSettled()
 
 const elements = circuit.getCircuitJson()
 writeFileSync(resolve(directory, "circuit.json"), JSON.stringify(elements))
+const routingError = elements.find(
+  (part) => part.type === "pcb_autorouting_error",
+)
+if (routingError) throw Error(routingError.message)
+
 writeFileSync(
   resolve(directory, "terminal-groups.json"),
   JSON.stringify(getTerminalGroups(elements)),
