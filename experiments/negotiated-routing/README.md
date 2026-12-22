@@ -8,16 +8,18 @@ This opt-in runner routes [OrangeCrab r0.2.1](../../full-boards/orangecrab) from
 
 ## Reproduce
 
-Use sibling checkouts with their dependencies installed. The following revisions produced the snapshots.
+Use sibling checkouts with their dependencies installed. These revisions reproduce the circuit JSON used for the snapshots.
 
 | Directory | Revision |
 |---|---|
-| `core-ddr-benchmark` | This branch, including the fixture from [#50](https://github.com/ShiboSoftwareDev/core-ddr-benchmark/pull/50) |
-| `core` | [3aed6d0](https://github.com/tscircuit/core/commit/3aed6d0473bbdea953bca78dd840d4bf8c0f6225) |
-| `bus-lanes-solver` | [2e139a1](https://github.com/tscircuit/bus-lanes-solver/commit/2e139a196cee1c944c265ceab5bf1aa3bee99bb6) |
-| `fanout-solver` | [8c69264](https://github.com/tscircuit/fanout-solver/commit/8c69264c0e110d346def9d2c39086f170120cb0b) |
+| `core-ddr-benchmark` | [f699400](https://github.com/ShiboSoftwareDev/core-ddr-benchmark/commit/f6994002f1b7acb3f7d39843f295aff6db6805b4) |
+| `core` | [c2788e1](https://github.com/tscircuit/core/commit/c2788e113cfd1650e4cd53f0ec72d7d57a7f6f7b) |
+| `bus-lanes-solver` | [90426bb](https://github.com/tscircuit/bus-lanes-solver/commit/90426bb1b29d0fe6cc04749265aac413ac85a2a1) |
+| `fanout-solver` | [01a091c](https://github.com/tscircuit/fanout-solver/commit/01a091cfbfe15d821f9404f9558edd7d88ba62b2) |
 
-The runner imports Core and Bus Lanes from source. Both checkouts resolved `@tscircuit/fanout-solver` to the sibling source directory. For a disposable checkout, use Bun's local links or symlinks for those two dependencies. We used Core's `node_modules` for the benchmark's peer dependencies, including React 19.3.1, props 0.0.755 and checks 0.0.286.
+The runner imports Core and Bus Lanes from source. Link `@tscircuit/fanout-solver` in both checkouts to the Fanout revision above using Bun links or symlinks. The platform adapter handles the ground phases, so no Fanout PR is required.
+
+The verified run used Core’s `node_modules` for the benchmark’s peer dependencies, with React 19.3.1, props 0.0.755, checks 0.0.286 and capacity-autorouter 0.0.1187.
 
 Tested on Linux with Bun 1.4.3, GCC 14 (C++20), GNU timeout and Python with Shapely 2.2. From this directory, choose an unused output directory for every run.
 
