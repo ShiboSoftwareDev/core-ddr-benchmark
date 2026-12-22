@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": { "lib/*": ["../../../core/lib/*"] }
+  },
+  "exclude": [],
+  "include": [
+    "*.ts",
+    "../../../core/tests/fixtures/writeGlobalDebugGraphics.ts"
+  ]
+}
