@@ -58,9 +58,11 @@ for (const net of remaining) {
 
 export default function OrangeCrab({
   memoryOnly = false,
+  fabricatorPreset,
   ddrSignalLayers,
 }: {
   memoryOnly?: boolean
+  fabricatorPreset?: BoardProps["fabricatorPreset"]
   ddrSignalLayers?: BusProps["pcbAllowedLayers"]
 }): ReactElement {
   const memoryPhase = memoryOnly ? 0 : 1
@@ -71,6 +73,7 @@ export default function OrangeCrab({
       height={source.height}
       outline={source.outline}
       layers={source.layers}
+      fabricatorPreset={fabricatorPreset}
       schematicDisabled
       routeRemaining={false}
       isViaInPadAllowed={false}
