@@ -11,7 +11,7 @@
 
 [Inspect the native DDR copper by layer](snapshots/native-layers.png)
 
-Use sibling checkouts of this repository, [Core](https://github.com/tscircuit/core/commit/35a40b1ec3038c512f4b62e5bda717a86e218e5e) and [Bus Lanes](https://github.com/tscircuit/bus-lanes-solver/commit/332815365602ac409e81242f3789b66372b5e6d8). Install dependencies in each, including Core’s pinned solver builds. Use Bun 1.4.3, GNU timeout, Python with Shapely 2 and a fresh output directory. From this directory run
+To repeat the original planar comparison, use sibling checkouts of this repository, [Core](https://github.com/tscircuit/core/commit/35a40b1ec3038c512f4b62e5bda717a86e218e5e) and [Bus Lanes](https://github.com/tscircuit/bus-lanes-solver/commit/332815365602ac409e81242f3789b66372b5e6d8). Install dependencies in each, including Core’s pinned solver builds. Use Bun 1.4.3, GNU timeout, Python with Shapely 2 and a fresh output directory. From this directory run
 
 ```sh
 mkdir -p ../../results
@@ -25,12 +25,16 @@ The verifier also writes `return-paths.json`. It projects each timed wire onto t
 
 ### Include via depth
 
+Use [Core #6364](https://github.com/tscircuit/core/pull/6364) at [cca6af9](https://github.com/tscircuit/core/commit/cca6af9d5a6d434ca72d2e89ba3ee381b16eab2a) with its pinned builds. Check out [Bus Lanes #472](https://github.com/tscircuit/bus-lanes-solver/pull/472) at [4883f92](https://github.com/tscircuit/bus-lanes-solver/commit/4883f928140d5afcc3aedca35f274ab8851f1050) alongside Core for the pair check.
+
 Pass a Core fabricator preset after the output directory to measure trace lengths between copper centers, including the part of each via that carries the signal. The runner fails if Core does not emit a stackup.
 
 ```sh
 timeout -k 3s 300s bun --tsconfig-override=../../../core/tsconfig.json run-native.ts ../../results/stackup jlcpcb_standard
 bash verify.sh ../../results/stackup
 ```
+
+[View the complete board](snapshots/stackup-board.png) or [inspect DDR by layer](snapshots/stackup-layers.png). With this preset, all 152 nets connected, all 10 length and 3 coupling checks passed, and 38 of 49 timed paths had at least one section without adjacent ground.
 
 The preset supplies a specific dielectric stack for comparison. OrangeCrab r0.2.1 does not specify the original dielectric thicknesses. The board keeps its explicit geometry and clearances. This check does not certify fabrication, impedance or propagation delay.
 
