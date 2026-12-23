@@ -21,6 +21,19 @@ bash verify.sh ../../results/native
 
 The check found 152/152 nets connected, 451 vias, zero opens or shorts, 10/10 planar length checks and 3/3 pair limits met. The most exposed conductor had 6.67 mm uncoupled against a 7.5 mm limit. Only inner1 is reserved for ground. The reference board dedicates inner3 and inner4 to supply and ground, where this fixture routes 28 timed paths. These checks cover geometry and connectivity only.
 
+The verifier also writes `return-paths.json`. It projects each timed wire onto the ground fills immediately above and below it. It reports missing adjacent ground, gaps touching a signal via and other gaps separately. The full length of each gap is retained. Distance to the nearest ground via is a geometric measurement only. Check plane continuity, stitching and impedance against the actual stack before fabrication.
+
+### Include via depth
+
+Pass a Core fabricator preset after the output directory to measure trace lengths between copper centers, including the part of each via that carries the signal. The runner fails if Core does not emit a stackup.
+
+```sh
+timeout -k 3s 300s bun --tsconfig-override=../../../core/tsconfig.json run-native.ts ../../results/stackup jlcpcb_standard
+bash verify.sh ../../results/stackup
+```
+
+The preset supplies a specific dielectric stack for comparison. OrangeCrab r0.2.1 does not specify the original dielectric thicknesses. The board keeps its explicit geometry and clearances. This check does not certify fabrication, impedance or propagation delay.
+
 ## Earlier platform experiment
 
 This opt-in runner routes [OrangeCrab r0.2.1](../../full-boards/orangecrab) from the TSX placement and netlist. Core delegates its local routing stages to a custom platform adapter. Importing the fixture by itself still uses the normal routers. The experiment is separate from the ten DDR benchmarks.

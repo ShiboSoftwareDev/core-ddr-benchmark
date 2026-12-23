@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { gzipSync } from "node:zlib"
+import { boardProps } from "@tscircuit/props"
 import type { AnyCircuitElement, PcbPort, SourcePort } from "circuit-json"
 import { createElement } from "react"
 import { Circuit } from "../../../core/lib"
@@ -45,6 +46,7 @@ function getTerminalGroups(
   return Array.from(terminals, ([key, pins]) => ({ key, pins }))
 }
 
+const fabricatorPreset = boardProps.shape.fabricatorPreset.parse(process.argv[3])
 const directory = resolve(process.argv[2])
 mkdirSync(directory)
 const circuit = new Circuit()
@@ -55,10 +57,13 @@ circuit.on("autorouting:start", ({ phaseName, simpleRouteJson }) => {
     gzipSync(JSON.stringify(simpleRouteJson)),
   )
 })
-circuit.add(createElement(OrangeCrab))
+circuit.add(createElement(OrangeCrab, { fabricatorPreset }))
 await circuit.renderUntilSettled()
 
 const elements = circuit.getCircuitJson()
+if (fabricatorPreset && !elements.some((e) => e.type === "pcb_stackup")) {
+  throw Error("The requested preset did not produce a stackup")
+}
 writeFileSync(resolve(directory, "circuit.json"), JSON.stringify(elements))
 const routingError = elements.find(
   (part) => part.type === "pcb_autorouting_error",
